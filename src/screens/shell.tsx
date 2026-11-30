@@ -143,7 +143,7 @@ function Main(props: { version: string; config?: Config; onRestart?: () => void 
 
   const commands: AppCommand[] = [
     { name: "app.palette", title: "Command palette", category: "App", keys: "ctrl+p", hidden: true, run: () => dialog.replace(() => <CommandPalette />) },
-    { name: "app.help", title: "Help", category: "App", keys: "<leader>h,?", run: () => dialog.replace(() => <HelpDialog />, undefined, "large") },
+    { name: "app.help", title: "Keyboard shortcuts", category: "App", keys: "<leader>h,?", run: () => dialog.replace(() => <HelpDialog />, undefined, "large") },
     { name: "go.inbox", title: "Inbox", category: "Go to", keys: "<leader>i,g i", run: () => route.reset({ name: "inbox" }) },
     { name: "go.tasks", title: "Tasks", category: "Go to", keys: "<leader>t,g t", run: () => route.reset({ name: "tasks" }) },
     { name: "go.mine", title: "Mine (tasks you are on)", category: "Go to", keys: "g m", run: () => route.reset({ name: "tasks", mine: true }) },

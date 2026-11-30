@@ -444,7 +444,7 @@ Defaults follow opencode and pasode, and every binding can be changed in the con
 | `ctrl+r` | Reconnect the live connection |
 | `leader c` | Switch company |
 | `leader shift+t`, `ctrl+t` | Theme switcher with live preview (`ctrl+t` is from the mockup's palette) |
-| `leader h` | Help with every binding |
+| `leader h` | Keyboard shortcuts: every live binding plus the basics; also in Settings |
 | `r` | Refresh the current screen |
 | `ctrl+c` twice, `leader q` | Quit |
 

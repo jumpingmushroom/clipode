@@ -1,4 +1,4 @@
-// Settings: where clipode is connected and how it looks, with shortcuts to change the company, theme, main page and sidebar.
+// Settings: where clipode is connected and how it looks, with shortcuts to change the company, theme, main page and sidebar, and the key cheat sheet.
 import { join } from "node:path"
 import { configDir } from "../config.ts"
 import { HOME_PAGES, useRoute } from "../route.tsx"
@@ -9,8 +9,9 @@ import { useDialog } from "../ui/dialog.tsx"
 import { DialogSelect } from "../ui/dialog-select.tsx"
 import { openThemeDialog } from "../ui/dialog-theme.tsx"
 import { usePluginHost } from "../plugin/host.tsx"
+import { HelpDialog } from "../keymap/palette.tsx"
 
-type Action = "company" | "theme" | "home" | "sidebar" | "signout" | "none"
+type Action = "company" | "theme" | "home" | "sidebar" | "keys" | "signout" | "none"
 
 export function SettingsDialog(props: { sidebar: boolean; toggleSidebar: () => void; openCompanies: () => void; version: string }) {
   const { session, company } = useStores()
@@ -27,6 +28,7 @@ export function SettingsDialog(props: { sidebar: boolean; toggleSidebar: () => v
     { title: "Theme", value: "theme", category: "View", footer: (theme.name() ?? defaultThemeName(theme.mode())).replace(/^clipode-/, "clipode ") },
     { title: "Main page", value: "home", category: "View", footer: pageTitle(route.home()) },
     { title: "Sidebar", value: "sidebar", category: "View", footer: props.sidebar ? "shown" : "hidden" },
+    { title: "Keyboard shortcuts", value: "keys", category: "View", footer: "?" },
     { title: "Config file", value: "none", category: "About", footer: join(configDir(), "cli.json") },
     { title: "Version", value: "none", category: "About", footer: props.version },
     ...(host?.plugins() ?? []).map((id) => ({ title: id, value: "none" as Action, category: "Plugins", footer: "loaded" })),
@@ -43,6 +45,7 @@ export function SettingsDialog(props: { sidebar: boolean; toggleSidebar: () => v
         else if (o.value === "theme") openThemeDialog(dialog, theme)
         else if (o.value === "home") dialog.replace(() => <HomeDialog />)
         else if (o.value === "sidebar") props.toggleSidebar()
+        else if (o.value === "keys") dialog.replace(() => <HelpDialog />, undefined, "large")
         else if (o.value === "signout") void session.signOut()
       }}
     />

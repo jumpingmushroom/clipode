@@ -49,6 +49,7 @@ Clone them under `../ref/` and never vendor them.
 - In 0.9, a `<span>` takes colours through `style={{ fg }}`. A `<text>` takes `fg` directly.
 - Screen tests use `testRender` from `@opentui/solid` with `captureCharFrame()` and `mockInput`. `pressEscape()` is handled asynchronously; wait about 40 ms before asserting.
 - Keys go through `@opentui/keymap`. Write leader bindings as `<leader>i` and plain-key sequences with spaces: `g t` (clipode adds a parser for that; `gt` alone is the named key `>`). Screen commands use `useCommands` with `mode: "base"`, dialog keys `mode: "modal"`. Never add or remove layers inside a key handler: wrap dialog changes made from a handler in `afterDispatch`. A dialog with a text field must not bind `j`/`k`.
+- **Keep the keyboard cheat sheet current.** Give every new binding a command (`useCommands` with a `title` and `category`) so it shows in Keyboard shortcuts (`?`, `<leader>h`, Settings). A binding without a command (a plain `useBindings` key such as `j/k` or a dialog key) goes in `BASICS` in `src/keymap/palette.tsx` in the same change. Also update the footer hints and the key table in `docs/ARCHITECTURE.md`.
 - Keep files small, with one job each. Say why before adding a dependency.
 
 ## Workflow
