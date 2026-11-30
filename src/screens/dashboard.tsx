@@ -85,14 +85,15 @@ export function DashboardScreen(props: { version: string }) {
     if (r.status === "failed" || r.status === "timed_out") return <text fg={theme().error}>✗</text>
     return <text fg={theme().muted}>×</text>
   }
-  const rowBox = (at: number, row: Row, children: JSX.Element) => (
+  // Rows are matched by place: the row list is rebuilt on every refresh, so a held row would stop matching.
+  const rowBox = (at: () => number, children: JSX.Element) => (
     <box
-      id={`dashboard-row-${at}`}
+      id={`dashboard-row-${at()}`}
       flexDirection="row"
       paddingLeft={2}
-      backgroundColor={current() === row ? theme().selection : RGBA.fromInts(0, 0, 0, 0)}
-      onMouseDown={() => setSelected(at)}
-      onMouseUp={() => open(row)}
+      backgroundColor={Math.min(selected(), rows().length - 1) === at() ? theme().selection : RGBA.fromInts(0, 0, 0, 0)}
+      onMouseDown={() => setSelected(at())}
+      onMouseUp={() => open(rows()[at()])}
     >
       {children}
     </box>
@@ -160,8 +161,7 @@ export function DashboardScreen(props: { version: string }) {
               const task = () => company.issues.byId(run.issueId)
               const live = () => LIVE_STATUSES.includes(run.status)
               return rowBox(
-                i(),
-                rows()[i()]!,
+                i,
                 <>
                   <box width={2} flexShrink={0}>
                     {runMark(run)}
@@ -183,8 +183,7 @@ export function DashboardScreen(props: { version: string }) {
             const at = () => runs().length + i()
             const assignee = () => company.agents.byId(task.assigneeAgentId)?.name ?? (task.assigneeUserId ? "you" : "—")
             return rowBox(
-              at(),
-              rows()[at()]!,
+              at,
               <>
                 <box width={2} flexShrink={0}>
                   <Show when={liveTasks().has(task.id)} fallback={<StatusMark status={task.status} />}>
