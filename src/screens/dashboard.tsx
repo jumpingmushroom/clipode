@@ -9,7 +9,8 @@ import { useRoute, type Route } from "../route.tsx"
 import { useCompany } from "../store/context.tsx"
 import { LIVE_STATUSES } from "../store/runs.ts"
 import { useTheme } from "../theme/context.tsx"
-import { age, fit } from "../ui/format.ts"
+import { ago, fit, money } from "../ui/format.ts"
+import { useListCursor } from "../ui/list-cursor.ts"
 import { Spinner } from "../ui/spinner.tsx"
 import { Frame, useMainWidth } from "./frame.tsx"
 import { StatusMark } from "./tasks.tsx"
@@ -35,14 +36,12 @@ const CARD_ROUTES: Record<Card, Route> = {
   approvals: { name: "inbox", kind: "approval" },
 }
 
-const dollars = (cents: number) => `$${(cents / 100).toFixed(2)}`
-const ago = (iso: string | null, now: number) => (age(iso, now) === "now" ? "just now" : `${age(iso, now)} ago`)
 
 export function DashboardScreen(props: { version: string }) {
   const { theme } = useTheme()
   const company = useCompany()
   const route = useRoute()
-  const [selected, setSelected] = createSignal(0)
+  const { setSelected, index, move: moveRow } = useListCursor(() => rows().length, (i) => `dashboard-row-${i}`, () => scroll)
   // The selected count while tab has moved the selection to the counts row; null while it is on the lists.
   const [card, setCard] = createSignal<number | null>(null)
   const [now, setNow] = createSignal(Date.now())
@@ -63,7 +62,7 @@ export function DashboardScreen(props: { version: string }) {
   const runs = () => company.recentRuns.data.slice(0, RUN_ROWS)
   const recent = createMemo(() => [...company.issues.list.data].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, RECENT_TASKS))
   const rows = createMemo<Row[]>(() => [...runs().map((run): Row => ({ kind: "run", run })), ...recent().map((task): Row => ({ kind: "task", task }))])
-  const current = () => rows()[Math.min(selected(), rows().length - 1)]
+  const current = () => rows()[index()]
   const liveTasks = createMemo(() => new Set(company.runs.live.data.map((r) => r.issueId).filter(Boolean)))
   const width = useMainWidth(() => false, 4)
   const runTitle = () => Math.max(10, width() - 2 - 22 - 9 - 18 - 2)
@@ -71,9 +70,7 @@ export function DashboardScreen(props: { version: string }) {
 
   const move = (delta: number) => {
     setCard(null)
-    const next = Math.max(0, Math.min(rows().length - 1, selected() + delta))
-    setSelected(next)
-    scroll?.scrollChildIntoView(`dashboard-row-${next}`)
+    moveRow(delta)
   }
   const open = (row = current()) => {
     if (row?.kind === "run") route.navigate({ name: "run", id: row.run.id })
@@ -125,7 +122,7 @@ export function DashboardScreen(props: { version: string }) {
       id={`dashboard-row-${at()}`}
       flexDirection="row"
       paddingLeft={2}
-      backgroundColor={card() === null && Math.min(selected(), rows().length - 1) === at() ? theme().selection : RGBA.fromInts(0, 0, 0, 0)}
+      backgroundColor={card() === null && index() === at() ? theme().selection : RGBA.fromInts(0, 0, 0, 0)}
       onMouseDown={() => setSelected(at())}
       onMouseUp={() => open(rows()[at()])}
     >
@@ -181,10 +178,10 @@ export function DashboardScreen(props: { version: string }) {
             </box>
             <box flexDirection="column" flexGrow={1} flexBasis={0}>
               <box flexDirection="row">
-                {count("spend", <><span style={{ fg: theme().text, attributes: TextAttributes.BOLD }}>{dollars(s().monthSpendCents)}</span> this month</>)}
+                {count("spend", <><span style={{ fg: theme().text, attributes: TextAttributes.BOLD }}>{money(s().monthSpendCents)}</span> this month</>)}
               </box>
               <text fg={theme().muted}>
-                {s().monthBudgetCents > 0 ? `of ${dollars(s().monthBudgetCents)} (${Math.round((s().monthSpendCents / s().monthBudgetCents) * 100)}%)` : "no budget"}
+                {s().monthBudgetCents > 0 ? `of ${money(s().monthBudgetCents)} (${Math.round((s().monthSpendCents / s().monthBudgetCents) * 100)}%)` : "no budget"}
               </text>
             </box>
             <box flexDirection="column" flexGrow={1} flexBasis={0}>

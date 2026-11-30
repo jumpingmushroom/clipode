@@ -10,6 +10,7 @@ import { useTheme } from "../theme/context.tsx"
 import type { Theme } from "../theme/tokens.ts"
 import { useToast } from "../ui/toast.tsx"
 import { age, dateTime, fit } from "../ui/format.ts"
+import { useListCursor } from "../ui/list-cursor.ts"
 import { Frame } from "./frame.tsx"
 import { MARKERS, markerColor } from "./inbox-row.tsx"
 import { SidebarHeader, SidebarLine } from "./inbox-sidebar.tsx"
@@ -30,7 +31,7 @@ export function DecidedScreen(props: { version: string; sidebar: boolean }) {
   const { session } = useStores()
   const route = useRoute()
   const toast = useToast()
-  const [selected, setSelected] = createSignal(0)
+  const { setSelected, index, move } = useListCursor(() => entries().length, (i) => `decided-row-${i}`, () => scroll)
   const [now, setNow] = createSignal(Date.now())
   let scroll: ScrollBoxRenderable | undefined
 
@@ -42,14 +43,9 @@ export function DecidedScreen(props: { version: string; sidebar: boolean }) {
   onCleanup(() => clearInterval(tick))
 
   const entries = () => company.decided.data
-  const current = () => entries()[Math.min(selected(), entries().length - 1)]
+  const current = () => entries()[index()]
   const by = (e: DecidedEntry) =>
     !e.by ? "—" : e.by.type === "agent" ? (company.agents.byId(e.by.id)?.name ?? "an agent") : e.by.id === session.state.userId ? "You" : "Board"
-  const move = (delta: number) => {
-    const next = Math.max(0, Math.min(entries().length - 1, selected() + delta))
-    setSelected(next)
-    scroll?.scrollChildIntoView(`decided-row-${next}`)
-  }
   const open = async () => {
     const e = current()
     if (!e) return

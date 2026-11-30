@@ -1,9 +1,9 @@
 // The company's agents, loaded once per session and looked up by id.
+import { getOwner, onCleanup } from "solid-js"
 import { clearAgentError, listAgents, listModels, pauseAgent, resumeAgent, wakeAgent, type ModelOption } from "../api/endpoints/agents.ts"
-import { ApiError } from "../api/client.ts"
 import { listRuns } from "../api/endpoints/runs.ts"
 import type { AgentSummary, RunDetail } from "../api/model.ts"
-import { createResource, type Resource } from "./resource.ts"
+import { cached, createResource, type Resource } from "./resource.ts"
 import type { Session } from "./session.ts"
 export type { AgentSummary } from "../api/model.ts"
 export type { ModelOption } from "../api/endpoints/agents.ts"
@@ -13,6 +13,9 @@ export function createAgentsStore(session: Session, companyId: string) {
   const runs = new Map<string, Resource<RunDetail[]>>()
   const models = new Map<string, Resource<ModelOption[]>>()
   const notSent = (err: unknown) => session.notSent(err)
+  let resumeTimer: ReturnType<typeof setTimeout> | undefined
+  // Stores are rebuilt on a company switch; the old one must not keep fetching.
+  if (getOwner()) onCleanup(() => clearTimeout(resumeTimer))
   return {
     list,
     async pause(agentId: string) {
@@ -23,7 +26,9 @@ export function createAgentsStore(session: Session, companyId: string) {
       await resumeAgent(session.client(), agentId).catch((err) => Promise.reject(notSent(err)))
       void list.refresh()
       // The server applies a resume a moment after answering.
-      setTimeout(() => void list.refresh(), 2000)
+      clearTimeout(resumeTimer)
+      resumeTimer = setTimeout(() => void list.refresh(), 2000)
+      resumeTimer.unref?.()
     },
     async clearError(agentId: string) {
       await clearAgentError(session.client(), agentId).catch((err) => Promise.reject(notSent(err)))
@@ -33,20 +38,16 @@ export function createAgentsStore(session: Session, companyId: string) {
     async wake(agentId: string, reason?: string) {
       const key = crypto.randomUUID()
       const send = () => wakeAgent(session.client(), agentId, key, reason)
-      await send()
-        .catch((err) => (err instanceof ApiError && err.kind === "network" ? send() : Promise.reject(err)))
-        .catch((err) => Promise.reject(notSent(err)))
+      await session.sendRetrying(send)
       void list.refresh()
     },
     /** Models an adapter type offers, loaded once per type. */
     models(adapterType: string): Resource<ModelOption[]> {
-      if (!models.has(adapterType)) models.set(adapterType, createResource<ModelOption[]>(() => listModels(session.client(), companyId, adapterType), [], session.handleError))
-      return models.get(adapterType)!
+      return cached(models, adapterType, () => createResource<ModelOption[]>(() => listModels(session.client(), companyId, adapterType), [], session.handleError))
     },
     /** Recent runs of one agent, newest first. */
     runs(agentId: string): Resource<RunDetail[]> {
-      if (!runs.has(agentId)) runs.set(agentId, createResource<RunDetail[]>(() => listRuns(session.client(), companyId, agentId), [], session.handleError))
-      return runs.get(agentId)!
+      return cached(runs, agentId, () => createResource<RunDetail[]>(() => listRuns(session.client(), companyId, agentId), [], session.handleError))
     },
     byId: (id: string | null | undefined) => (id ? list.data.find((a) => a.id === id) : undefined),
     /** The team as screens count it: every agent except terminated ones. */
@@ -61,5 +62,3 @@ export function createAgentsStore(session: Session, companyId: string) {
     },
   }
 }
-
-export type AgentsStore = ReturnType<typeof createAgentsStore>

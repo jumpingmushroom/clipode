@@ -137,7 +137,7 @@ export function Composer(props: { target?: ComposerTarget }) {
           mode="input"
           ref={(r) => (input = r)}
           background="panel"
-          onImage={(png) => void saveImage(png).then((path) => addFiles({ files: [path], problem: null }))}
+          onImage={(png) => void saveImage(png).then((path) => addFiles({ files: [path], problem: null }), (err) => toast.error(err))}
           placeholder={`Comment on ${props.target?.label ?? ""}: enter sends, ctrl+j new line, ctrl+v image, ctrl+o files, ctrl+t hand to, esc cancels`}
         />
       </box>

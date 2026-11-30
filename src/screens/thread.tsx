@@ -21,8 +21,9 @@ import { useTabs } from "./tabs.tsx"
 import { Slot } from "../plugin/host.tsx"
 import { useTaskActions } from "./task-actions.tsx"
 import { LiveRun } from "./live-run.tsx"
+import { LIVE_STATUSES } from "../store/runs.ts"
 
-const LIVE = ["queued", "running"]
+const LIVE = LIVE_STATUSES
 
 /** "6m 41s" from start to finish, or to now for a live run. */
 export function runDuration(e: { startedAt: string | null; finishedAt: string | null }, now: number): string {

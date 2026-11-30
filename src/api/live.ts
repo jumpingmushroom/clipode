@@ -35,6 +35,8 @@ export function connectLive(opts: LiveOptions) {
   const STABLE_MS = 30_000
   let opened = 0
   let timer: ReturnType<typeof setTimeout> | null = null
+  // Bumped on every connect, so a failed socket's session check that finishes after a newer connect schedules nothing.
+  let generation = 0
   let closed = false
   let interests: string[] = []
   let revision = 0
@@ -51,16 +53,19 @@ export function connectLive(opts: LiveOptions) {
     timer = null
     negotiated = false
     state("connecting")
+    const gen = ++generation
     const socket = new Impl(opts.url, { headers: opts.headers() })
     ws = socket
     let failed = false
     socket.onopen = () => {
+      if (ws !== socket) return
       openedAt = Date.now()
       state("live")
       socket.send(JSON.stringify({ type: "live.hello", version: 1, capabilities: ["run-interests"] }))
       if (opened++ > 0) opts.onResync()
     }
     socket.onmessage = (message) => {
+      if (ws !== socket) return
       let data: { type?: string; payload?: unknown } & Record<string, unknown>
       try {
         data = JSON.parse(String(message.data))
@@ -83,7 +88,7 @@ export function connectLive(opts: LiveOptions) {
       openedAt = 0
       const check = await opts.check()
       // A reconnect (ctrl+r) during the check has opened a socket already; a second would deliver every event twice.
-      if (closed || ws) return
+      if (closed || gen !== generation) return
       if (check === "unauthorized") {
         closed = true
         return opts.onUnauthorized()
@@ -91,6 +96,7 @@ export function connectLive(opts: LiveOptions) {
       const delay = Math.min(max, base * 2 ** attempt)
       attempt++
       state(check === "ok" ? "polling" : "offline", Date.now() + delay)
+      if (timer) clearTimeout(timer)
       timer = setTimeout(connect, delay)
       timer.unref?.()
     }

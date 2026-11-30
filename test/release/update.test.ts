@@ -15,6 +15,8 @@ const server = Bun.serve({
     const path = new URL(req.url).pathname
     const base = new URL(req.url).origin
     if (path === "/latest") return Response.json({ tag_name: tag, assets: [{ name: assetName(), browser_download_url: `${base}/bin` }, { name: "SHA256SUMS", browser_download_url: `${base}/sums` }] })
+    if (path === "/limited") return Response.json({ message: "API rate limit exceeded" }, { status: 403 })
+    if (path === "/broken") return Response.json({ tag_name: tag, assets: [{ name: assetName(), browser_download_url: `${base}/gone` }, { name: "SHA256SUMS", browser_download_url: `${base}/sums` }] })
     if (path === "/bin") return new Response(binary)
     if (path === "/sums") return new Response(sums)
     return new Response("not found", { status: 404 })
@@ -42,4 +44,10 @@ test("replaces the executable with a newer release after checking its checksum",
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
+})
+
+test("a failed release check or download names the HTTP status", async () => {
+  const base = `http://127.0.0.1:${server.port}`
+  await expect(update({ current: "0.1.0", target: "/nonexistent", api: `${base}/limited` })).rejects.toThrow("HTTP 403 (API rate limit exceeded)")
+  await expect(update({ current: "0.1.0", target: "/nonexistent", api: `${base}/broken` })).rejects.toThrow("HTTP 404")
 })

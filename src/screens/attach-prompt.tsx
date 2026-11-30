@@ -1,6 +1,7 @@
 // Adding files: a prompt for paths typed, pasted or dragged in, where ctrl+v adds the clipboard's image instead.
 // The new-task dialog, the comment composer and "attach files" on a task share it.
 import { useBindings } from "@opentui/keymap/solid"
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { basename, join } from "node:path"
 import { useReadClipboard, type ReadClipboard } from "../ui/clipboard.tsx"
@@ -10,10 +11,20 @@ import { checkFiles, parsePaths } from "./file-paths.ts"
 /** Files added, and a message about the ones that were not, if any. */
 export type Added = { files: string[]; problem: string | null }
 
-/** Saves a pasted image as a PNG in the temp folder, to upload like any other file. */
+let imageDir: string | undefined
+/** A folder only this user can read (mkdtemp makes it 0700), removed when clipode exits. */
+function privateDir(): string {
+  if (!imageDir) {
+    const dir = (imageDir = mkdtempSync(join(tmpdir(), "clipode-")))
+    process.once("exit", () => rmSync(dir, { recursive: true, force: true }))
+  }
+  return imageDir
+}
+
+/** Saves a pasted image as a PNG in a private temp folder, to upload like any other file. */
 export async function saveImage(png: Uint8Array): Promise<string> {
-  const path = join(tmpdir(), `clipode-clipboard-${new Date().toISOString().replace(/[:.]/g, "-")}.png`)
-  await Bun.write(path, png)
+  const path = join(privateDir(), `clipode-clipboard-${new Date().toISOString().replace(/[:.]/g, "-")}.png`)
+  writeFileSync(path, png, { mode: 0o600 })
   return path
 }
 

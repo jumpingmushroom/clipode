@@ -1,7 +1,7 @@
 // One routine opened from Routines: its details and runs, loaded on first use, and running, pausing or resuming it.
 import { getRoutine, listRoutineRuns, runRoutine, setRoutineStatus } from "../api/endpoints/routines.ts"
 import type { RoutineDetail, RoutineRun, RoutineSummary } from "../api/model.ts"
-import { createResource, type Resource } from "./resource.ts"
+import { cached, createResource, type Resource } from "./resource.ts"
 import type { Session } from "./session.ts"
 
 export function createRoutineStore(session: Session, list: Resource<RoutineSummary[]>) {
@@ -15,12 +15,10 @@ export function createRoutineStore(session: Session, list: Resource<RoutineSumma
   }
   return {
     detail(routineId: string) {
-      if (!details.has(routineId)) details.set(routineId, createResource<RoutineDetail | null>(() => getRoutine(session.client(), routineId), null, session.handleError))
-      return details.get(routineId)!
+      return cached(details, routineId, () => createResource<RoutineDetail | null>(() => getRoutine(session.client(), routineId), null, session.handleError))
     },
     runs(routineId: string) {
-      if (!runs.has(routineId)) runs.set(routineId, createResource<RoutineRun[]>(() => listRoutineRuns(session.client(), routineId), [], session.handleError))
-      return runs.get(routineId)!
+      return cached(runs, routineId, () => createResource<RoutineRun[]>(() => listRoutineRuns(session.client(), routineId), [], session.handleError))
     },
     /** Runs the routine now; answers the run's status. */
     async runNow(routineId: string): Promise<string> {

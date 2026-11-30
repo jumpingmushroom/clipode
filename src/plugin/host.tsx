@@ -31,6 +31,7 @@ function init(plugins: LoadedPlugin[], loadErrors: PluginError[]) {
   const [errors, setErrors] = createSignal<PluginError[]>(loadErrors)
   const listeners = new Set<{ type: string; handler: (e: LiveEvent) => void; plugin: string }>()
   const cleanups: (() => void)[] = []
+  let disposed = false
   let nextKey = 0
 
   const report = (source: string, err: unknown) => {
@@ -92,11 +93,17 @@ function init(plugins: LoadedPlugin[], loadErrors: PluginError[]) {
     for (const { plugin, options, source } of plugins) {
       Promise.resolve()
         .then(() => plugin.setup(contextFor(plugin.id, options)))
-        .then((cleanup) => typeof cleanup === "function" && cleanups.push(cleanup))
+        .then((cleanup) => {
+          if (typeof cleanup !== "function") return
+          // Setup finished after the host was disposed: its cleanup would never run otherwise.
+          if (disposed) cleanup()
+          else cleanups.push(cleanup)
+        })
         .catch((err: unknown) => report(source || plugin.id, err))
     }
   })
   onCleanup(() => {
+    disposed = true
     for (const c of cleanups.splice(0)) {
       try {
         c()
@@ -111,6 +118,14 @@ function init(plugins: LoadedPlugin[], loadErrors: PluginError[]) {
     commands,
     errors,
     plugins: () => plugins.map((p) => p.plugin.id),
+    /** Runs a plugin command; a throw or a rejection is reported like any plugin failure. */
+    run(c: PluginCommand & { plugin: string }) {
+      try {
+        Promise.resolve(c.run()).catch((err: unknown) => report(c.plugin, err))
+      } catch (err) {
+        report(c.plugin, err)
+      }
+    },
     emit(event: LiveEvent) {
       for (const l of listeners) {
         if (l.type !== event.type && l.type !== "*") continue
@@ -139,7 +154,7 @@ export function PluginHostProvider(props: ParentProps<{ plugins: LoadedPlugin[];
 
 function PluginCommands(props: { host: PluginHost }) {
   useCommands(() =>
-    props.host.commands().map((c): AppCommand => ({ name: c.name, title: c.title, category: c.category ?? "Plugins", keys: c.keys, run: c.run })),
+    props.host.commands().map((c): AppCommand => ({ name: c.name, title: c.title, category: c.category ?? "Plugins", keys: c.keys, run: () => props.host.run(c) })),
   )
   return null
 }

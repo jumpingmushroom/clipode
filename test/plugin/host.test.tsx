@@ -64,3 +64,43 @@ test("plugins get live events, the read-only escape hatch, and slots; one that t
   text = await app.frame()
   expect(text).toMatch(/bad\s+failed: boom/)
 })
+
+test("a plugin command that throws or rejects is reported", async () => {
+  let ctx: Parameters<Plugin["setup"]>[0] | undefined
+  const cmds: Plugin = {
+    id: "cmds",
+    setup(c) {
+      ctx = c
+      c.commands.register([
+        { name: "cmds.throw", title: "Throw", run: () => { throw new Error("sync boom") } },
+        // Typed as void, but a plugin may still hand back a promise.
+        { name: "cmds.reject", title: "Reject", run: (async () => { throw new Error("async boom") }) as () => void },
+      ])
+    },
+  }
+  app = await startApp({ plugins: [{ plugin: cmds, options: {}, source: "cmds" }] })
+  await app.frame()
+  ctx!.commands.run("cmds.throw")
+  expect(await app.frame()).toContain("Plugin cmds failed: sync boom")
+  ctx!.commands.run("cmds.reject")
+  // The second failure stacks under the first toast.
+  expect(await app.frame()).toContain("Plugin cmds failed: sync boom  +1")
+})
+
+test("a setup that finishes after the host is gone still has its cleanup run", async () => {
+  let finish!: () => void
+  let cleaned = false
+  const slow: Plugin = {
+    id: "slow",
+    async setup() {
+      await new Promise<void>((done) => (finish = done))
+      return () => void (cleaned = true)
+    },
+  }
+  app = await startApp({ plugins: [{ plugin: slow, options: {}, source: "slow" }] })
+  await app.frame()
+  app.renderer.destroy()
+  finish()
+  await Bun.sleep(10)
+  expect(cleaned).toBe(true)
+})

@@ -1,6 +1,6 @@
 import type { Client } from "../client.ts"
 import type { HeartbeatRun } from "@paperclipai/shared"
-import type { LiveRunSummary, RunDetail } from "../model.ts"
+import type { RecentRun, RunDetail } from "../model.ts"
 
 // The live-runs row is typed in Paperclip's web UI package, not in @paperclipai/shared; these are the fields used.
 type LiveRunRow = {
@@ -10,11 +10,16 @@ type LiveRunRow = {
   agentName: string
   issueId?: string | null
   startedAt: string | null
+  finishedAt?: string | null
   createdAt: string
 }
 
-export async function listLiveRuns(client: Client, companyId: string): Promise<LiveRunSummary[]> {
-  const rows = await client.get<LiveRunRow[]>(`/api/companies/${encodeURIComponent(companyId)}/live-runs`)
+/**
+ * Runs from the live-runs route, newest first. Without minCount the route sends only live runs; with it, those going
+ * padded with finished ones up to minCount.
+ */
+export async function listLiveRuns(client: Client, companyId: string, opts: { minCount?: number; limit?: number } = {}): Promise<RecentRun[]> {
+  const rows = await client.get<LiveRunRow[]>(`/api/companies/${encodeURIComponent(companyId)}/live-runs`, opts)
   return rows.map((r) => ({
     id: r.id,
     agentId: r.agentId,
@@ -22,6 +27,7 @@ export async function listLiveRuns(client: Client, companyId: string): Promise<L
     issueId: r.issueId ?? null,
     status: r.status,
     startedAt: r.startedAt,
+    finishedAt: r.finishedAt ?? null,
     createdAt: r.createdAt,
   }))
 }

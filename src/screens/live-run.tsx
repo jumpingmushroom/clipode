@@ -1,17 +1,16 @@
 // A run still going, inline in its task's thread as in the web UI: what the agent says, with its tool calls folded
 // between, newest last. The transcript screen has the whole of it.
 import { TextAttributes } from "@opentui/core"
-import { createEffect, For, onCleanup, onMount, Show, untrack } from "solid-js"
+import { createEffect, For, Show, untrack } from "solid-js"
 import { useRoute } from "../route.tsx"
-import { useCompany } from "../store/context.tsx"
 import type { ToolEntry, TranscriptItem } from "../store/runs.ts"
 import { useTheme } from "../theme/context.tsx"
 import { elapsed, truncate } from "../ui/format.ts"
 import { Markdown } from "../ui/markdown.tsx"
 import { Spinner } from "../ui/spinner.tsx"
+import { useLiveTranscript } from "./live-transcript.ts"
 import { toolSummary } from "./run.tsx"
 
-const POLL_MS = 2000
 /** The tail shows this many groups; older ones are on the transcript screen. */
 const TAIL = 6
 
@@ -39,14 +38,8 @@ export function toolsLabel(tools: ToolEntry[]): string {
 
 export function LiveRun(props: { runId: string; agentName?: string; startedAt: string | null; now: number; onEnd: () => void }) {
   const { theme } = useTheme()
-  const company = useCompany()
   const route = useRoute()
-  const transcript = company.runs.transcript(props.runId)
-
-  onCleanup(company.runs.watch(props.runId))
-  onMount(() => void transcript.load())
-  const poller = setInterval(() => transcript.live() && void transcript.poll(), POLL_MS)
-  onCleanup(() => clearInterval(poller))
+  const transcript = useLiveTranscript(props.runId)
   // The thread still lists the run as going until it is read again; it then shows the run as one line.
   createEffect(() => transcript.run.data && !transcript.live() && untrack(props.onEnd))
 

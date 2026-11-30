@@ -17,8 +17,8 @@ import { Markdown } from "../ui/markdown.tsx"
 import { Spinner } from "../ui/spinner.tsx"
 import { Frame } from "./frame.tsx"
 import { SidebarHeader, SidebarLine } from "./inbox-sidebar.tsx"
+import { useLiveTranscript } from "./live-transcript.ts"
 
-const POLL_MS = 2000
 const PREVIEW_LINES = 3
 
 /** The most telling string argument of a tool call: a command, path, pattern or query. */
@@ -39,7 +39,7 @@ export function RunScreen(props: { id: string; version: string; sidebar: boolean
   const { theme } = useTheme()
   const company = useCompany()
   const route = useRoute()
-  const transcript = company.runs.transcript(props.id)
+  const transcript = useLiveTranscript(props.id)
   const [now, setNow] = createSignal(Date.now())
   const [thinking, setThinking] = createSignal(false)
   const [expanded, setExpanded] = createSignal(false)
@@ -47,18 +47,12 @@ export function RunScreen(props: { id: string; version: string; sidebar: boolean
   const [following, setFollowing] = createSignal(true)
   let scroll: ScrollBoxRenderable | undefined
 
-  onCleanup(company.runs.watch(props.id))
   onMount(() => {
-    void transcript.load()
     void company.agents.list.load()
     void company.issues.list.load()
   })
   const clock = setInterval(() => setNow(Date.now()), 1000)
-  const poller = setInterval(() => transcript.live() && void transcript.poll(), POLL_MS)
-  onCleanup(() => {
-    clearInterval(clock)
-    clearInterval(poller)
-  })
+  onCleanup(() => clearInterval(clock))
 
   const run = () => transcript.run.data
   const { session } = useStores()

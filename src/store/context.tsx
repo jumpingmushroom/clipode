@@ -4,14 +4,15 @@ import { createAgentsStore } from "./agents.ts"
 import { createAttentionStore } from "./attention.ts"
 import { createIssuesStore } from "./issues.ts"
 import { listActivity } from "../api/endpoints/activity.ts"
-import { getDashboard, listRecentRuns } from "../api/endpoints/dashboard.ts"
+import { getDashboard, RECENT_RUNS } from "../api/endpoints/dashboard.ts"
+import { listLiveRuns } from "../api/endpoints/runs.ts"
 import { getCommentaryBody, listCommentary } from "../api/endpoints/commentary.ts"
 import { listArtifacts } from "../api/endpoints/artifacts.ts"
 import { approvalTask, listDecided } from "../api/endpoints/decided.ts"
 import { listRoutines } from "../api/endpoints/routines.ts"
 import { searchCompany } from "../api/endpoints/search.ts"
 import type { ActivityEntry, Artifact, CommentaryEntry, DashboardSummary, RecentRun, DecidedEntry, RoutineSummary } from "../api/model.ts"
-import { createResource, type Resource } from "./resource.ts"
+import { cached, createResource, type Resource } from "./resource.ts"
 import { createCostsStore } from "./costs.ts"
 import { createRoutineStore } from "./routine.ts"
 import { createRunsStore } from "./runs.ts"
@@ -31,12 +32,11 @@ export function createCompanyStores(session: Session, companyId: string) {
     routine: createRoutineStore(session, routines),
     activity: createResource<ActivityEntry[]>(() => listActivity(session.client(), companyId), [], session.handleError),
     dashboard: createResource<DashboardSummary | null>(() => getDashboard(session.client(), companyId), null, session.handleError),
-    recentRuns: createResource<RecentRun[]>(() => listRecentRuns(session.client(), companyId), [], session.handleError),
+    recentRuns: createResource<RecentRun[]>(() => listLiveRuns(session.client(), companyId, { minCount: RECENT_RUNS, limit: RECENT_RUNS }), [], session.handleError),
     commentary: createResource<CommentaryEntry[]>(() => listCommentary(session.client(), companyId), [], session.handleError),
     /** The whole text of one commentary entry, read once. */
     commentaryBody(entryId: string): Resource<string | null> {
-      if (!commentaryBodies.has(entryId)) commentaryBodies.set(entryId, createResource<string | null>(() => getCommentaryBody(session.client(), companyId, entryId), null, session.handleError))
-      return commentaryBodies.get(entryId)!
+      return cached(commentaryBodies, entryId, () => createResource<string | null>(() => getCommentaryBody(session.client(), companyId, entryId), null, session.handleError))
     },
     artifacts: createResource<Artifact[]>(() => listArtifacts(session.client(), companyId), [], session.handleError),
     decided: createResource<DecidedEntry[]>(() => listDecided(session.client(), companyId), [], session.handleError),

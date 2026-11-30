@@ -5,6 +5,7 @@ import { createMemo, onMount } from "solid-js"
 import { useRoute } from "../route.tsx"
 import { useCompany } from "../store/context.tsx"
 import { useTheme } from "../theme/context.tsx"
+import { useToast } from "../ui/toast.tsx"
 import type { Theme } from "../theme/tokens.ts"
 
 /** One glyph per status, after the web UI's shapes. */
@@ -72,13 +73,19 @@ export function useTaskRefs() {
   const company = useCompany()
   const route = useRoute()
   const { theme } = useTheme()
+  const toast = useToast()
   onMount(() => void company.issues.list.load())
   const byIdentifier = createMemo(() => new Map(company.issues.list.data.map((t) => [t.identifier, t])))
   return {
     inlineHook: (spans: MarkdownInlineSpan[]) => linkTasks(spans, (id) => byIdentifier().get(id), theme()),
     // Draws the glyphs again once the list (and so each status) changes.
     hookVersion: () => [byIdentifier(), theme()],
-    // A task outside the list opens by identifier, which the server accepts in place of the id.
-    onTarget: (id: string) => route.navigate({ name: "thread", id: byIdentifier().get(id)?.id ?? id }),
+    onTarget: (id: string) => {
+      const known = byIdentifier().get(id)?.id
+      if (known) return route.navigate({ name: "thread", id: known })
+      // A task outside the list: the server accepts the identifier in place of the id, so fetch it for its real id.
+      const detail = company.issues.thread(id).detail
+      void detail.load().then(() => (detail.data ? route.navigate({ name: "thread", id: detail.data.id }) : toast.show(`Could not open ${id}${detail.error ? `: ${detail.error}` : ""}`, "error")))
+    },
   }
 }

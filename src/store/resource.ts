@@ -54,3 +54,9 @@ export function createResource<T>(fetcher: () => Promise<T>, initial: T, onError
     refresh: fetch,
   }
 }
+
+/** The value kept under a key, made on first use. */
+export function cached<T>(map: Map<string, T>, key: string, make: () => T): T {
+  if (!map.has(key)) map.set(key, make())
+  return map.get(key)!
+}

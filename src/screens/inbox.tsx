@@ -10,6 +10,8 @@ import { SNOOZE_CHOICES, snoozeUntil } from "../store/snooze.ts"
 import { createDialogs } from "../plugin/dialogs.tsx"
 import { afterDispatch, useDialog } from "../ui/dialog.tsx"
 import { useToast } from "../ui/toast.tsx"
+import { toastRun } from "../ui/toast-run.ts"
+import { useListCursor } from "../ui/list-cursor.ts"
 import { groupByShelf, SHELVES } from "../store/shelves.ts"
 import { useTheme } from "../theme/context.tsx"
 import { Spinner } from "../ui/spinner.tsx"
@@ -26,7 +28,7 @@ export function InboxScreen(props: { version: string; sidebar: boolean; kind?: s
   const company = useCompany()
   const route = useRoute()
   const attention = company.attention
-  const [selected, setSelected] = createSignal(0)
+  const { setSelected, index, move } = useListCursor(() => rows().length, (i) => `inbox-row-${i}`, () => scroll)
   const [showSnoozed, setShowSnoozed] = createSignal(false)
   const [now, setNow] = createSignal(Date.now())
   let scroll: ScrollBoxRenderable | undefined
@@ -53,19 +55,12 @@ export function InboxScreen(props: { version: string; sidebar: boolean; kind?: s
     }
     return list
   })
-  const current = () => rows()[Math.min(selected(), rows().length - 1)]
+  const current = () => rows()[index()]
   const agentName = (item: InboxItem) => item.agentName ?? company.agents.byId(item.agentId)?.name ?? "—"
 
   const mainWidth = useMainWidth(() => props.sidebar, 2)
   const cols = () => columns(mainWidth(), Math.max(7, ...items().map((i) => (i.identifier ?? "").length)))
 
-  const move = (delta: number) => {
-    const count = rows().length
-    if (!count) return
-    const next = Math.max(0, Math.min(count - 1, selected() + delta))
-    setSelected(next)
-    scroll?.scrollChildIntoView(`inbox-row-${next}`)
-  }
   const open = () => {
     const row = current()
     if (!row) return
@@ -95,14 +90,7 @@ export function InboxScreen(props: { version: string; sidebar: boolean; kind?: s
     const row = current()
     return row?.type === "item" ? row.item : undefined
   }
-  const run = async (done: string, action: () => Promise<void>) => {
-    try {
-      await action()
-      toast.show(done, "success")
-    } catch (err) {
-      toast.error(err)
-    }
-  }
+  const run = (done: string, action: () => Promise<void>) => toastRun(toast, done, action)
   const dismiss = () => {
     const item = selectedItem()
     if (!item || item.snoozed) return
@@ -291,7 +279,7 @@ function Skeleton(props: { width: number }) {
             <For each={group}>
               {(n) => (
                 <text fg={theme().border} wrapMode="none">
-                  {("░ " + "░".repeat(Math.min(n, props.width - 30))).padEnd(Math.max(0, props.width - tail.length - 2)) + tail}
+                  {("░ " + "░".repeat(Math.max(0, Math.min(n, props.width - 30)))).padEnd(Math.max(0, props.width - tail.length - 2)) + tail}
                 </text>
               )}
             </For>

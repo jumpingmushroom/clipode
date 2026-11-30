@@ -5,7 +5,7 @@ import { createStore } from "solid-js/store"
 import { checkMonitorNow, commentAndAssign, createTask, getDocument, getHeldComments, getRevisions, getTask, getTaskCost, getThread, handBackAgent, listMine, listProjects, listTasks, markRead, postComment, retryNow, sendHeldComments, updateTask, uploadAttachment, type NewTask, type TaskPatch } from "../api/endpoints/issues.ts"
 import { ApiError } from "../api/client.ts"
 import type { DocumentRevision, HeldComments, MineTask, ProjectSummary, TaskCost, TaskDetail, TaskDocument, TaskSummary, ThreadEntry } from "../api/model.ts"
-import { createResource, type Resource } from "./resource.ts"
+import { cached, createResource, type Resource } from "./resource.ts"
 import type { Session } from "./session.ts"
 export type { DocumentSummary, HeldComments, MineTask, Waiting, ProjectSummary, TaskCost, TaskDetail, TaskDocument, TaskSummary, ThreadEntry } from "../api/model.ts"
 export type { NewTask, TaskPatch } from "../api/endpoints/issues.ts"
@@ -80,9 +80,7 @@ export function createIssuesStore(session: Session, companyId: string) {
       // The server needs some text; a comment of files alone names them.
       const text = body || `Attached ${files.filter((f) => !failed.some((x) => x.path === f)).map((f) => basename(f)).join(", ")}`
       const send = () => (assignTo ? commentAndAssign(session.client(), issueId, text, requestId, ids, assignTo) : postComment(session.client(), issueId, text, requestId, ids))
-      await send()
-        .catch((err) => (err instanceof ApiError && err.kind === "network" ? send() : Promise.reject(err)))
-        .catch((err) => Promise.reject(notSent(err)))
+      await session.sendRetrying(send)
       if (threads[issueId]) void threads[issueId]!.entries.refresh()
       if (assignTo) {
         void list.refresh()
@@ -108,9 +106,7 @@ export function createIssuesStore(session: Session, companyId: string) {
     async create(task: NewTask): Promise<TaskSummary> {
       const key = crypto.randomUUID()
       const send = () => createTask(session.client(), companyId, task, key)
-      const created = await send()
-        .catch((err) => (err instanceof ApiError && err.kind === "network" ? send() : Promise.reject(err)))
-        .catch((err) => Promise.reject(notSent(err)))
+      const created = await session.sendRetrying(send)
       void list.refresh()
       return created
     },
@@ -144,15 +140,11 @@ export function createIssuesStore(session: Session, companyId: string) {
     },
     /** One document of a task, created on first use; the screen reads it again on every visit. */
     document(issueId: string, key: string): Resource<TaskDocument | null> {
-      const k = `${issueId}/${key}`
-      if (!documents.has(k)) documents.set(k, createResource<TaskDocument | null>(() => getDocument(session.client(), issueId, key), null, session.handleError))
-      return documents.get(k)!
+      return cached(documents, `${issueId}/${key}`, () => createResource<TaskDocument | null>(() => getDocument(session.client(), issueId, key), null, session.handleError))
     },
     /** Every revision of a document, newest first, created on first use. */
     revisions(issueId: string, key: string): Resource<DocumentRevision[]> {
-      const k = `${issueId}/${key}`
-      if (!revisions.has(k)) revisions.set(k, createResource<DocumentRevision[]>(() => getRevisions(session.client(), issueId, key), [], session.handleError))
-      return revisions.get(k)!
+      return cached(revisions, `${issueId}/${key}`, () => createResource<DocumentRevision[]>(() => getRevisions(session.client(), issueId, key), [], session.handleError))
     },
     /** The thread of one task, created on first use and kept for the session. */
     thread(id: string): Thread {
@@ -169,5 +161,3 @@ export function createIssuesStore(session: Session, companyId: string) {
     },
   }
 }
-
-export type IssuesStore = ReturnType<typeof createIssuesStore>

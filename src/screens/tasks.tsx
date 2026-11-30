@@ -11,6 +11,7 @@ import { matchesFilter, parseFilter } from "../store/task-filter.ts"
 import { useTheme } from "../theme/context.tsx"
 import type { Theme } from "../theme/tokens.ts"
 import { fit, elapsed } from "../ui/format.ts"
+import { useListCursor } from "../ui/list-cursor.ts"
 import { Spinner } from "../ui/spinner.tsx"
 import { Frame, useMainWidth } from "./frame.tsx"
 import { useTaskActions } from "./task-actions.tsx"
@@ -55,7 +56,7 @@ export function TasksScreen(props: { version: string; sidebar: boolean; filter?:
   const [query, setQuery] = createSignal(props.filter ?? "")
   const [filtering, setFiltering] = createSignal(false)
   const [expanded, setExpanded] = createSignal<string[]>([])
-  const [selected, setSelected] = createSignal(0)
+  const { setSelected, index, move } = useListCursor(() => rows().length, (i) => `task-row-${i}`, () => scroll)
   const [now, setNow] = createSignal(Date.now())
   let input: InputRenderable | undefined
   let scroll: ScrollBoxRenderable | undefined
@@ -98,7 +99,7 @@ export function TasksScreen(props: { version: string; sidebar: boolean; filter?:
       ...(g.all.length > g.visible.length ? [{ type: "more" as const, status: g.status, count: g.all.length - g.visible.length }] : []),
     ]),
   )
-  const current = () => rows()[Math.min(selected(), rows().length - 1)]
+  const current = () => rows()[index()]
   useTaskActions(() => {
     const row = current()
     return row?.type === "task" ? row.task : undefined
@@ -108,13 +109,6 @@ export function TasksScreen(props: { version: string; sidebar: boolean; filter?:
   const idWidth = createMemo(() => Math.max(7, ...issues.list.data.map((t) => (t.identifier ?? "").length)))
   const titleWidth = () => Math.max(10, mainWidth() - 2 - 2 - (idWidth() + 2) - 3 - 10 - 5 - 2)
 
-  const move = (delta: number) => {
-    const count = rows().length
-    if (!count) return
-    const next = Math.max(0, Math.min(count - 1, selected() + delta))
-    setSelected(next)
-    scroll?.scrollChildIntoView(`task-row-${next}`)
-  }
   const open = () => {
     const row = current()
     if (!row) return
@@ -164,7 +158,7 @@ export function TasksScreen(props: { version: string; sidebar: boolean; filter?:
 
   // Each row's place in the list, worked out once per list rather than searched for by every row.
   const position = createMemo(() => new Map(rows().map((r, i) => [r.type === "task" ? r.task.id : `more:${r.status}`, i])))
-  const isCurrent = (at: number) => Math.min(selected(), rows().length - 1) === at
+  const isCurrent = (at: number) => index() === at
 
   return (
     <Frame

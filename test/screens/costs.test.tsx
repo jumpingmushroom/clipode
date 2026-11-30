@@ -19,7 +19,7 @@ const routes = (soon: string) => ({
   "by-project": [{ projectId: null, projectName: null, eventCount: 40, ...tokens, costCents: 1234 }],
   "window-spend": [{ provider: "anthropic", window: "5h", ...tokens, costCents: 100 }],
   "quota-windows": [
-    { provider: "anthropic", accountLabel: "Team plan", ok: true, windows: [{ label: "5h", usedPercent: 80, resetsAt: soon, valueLabel: null }] },
+    { provider: "anthropic", accountLabel: "Team plan", ok: true, windows: [{ label: "5h", usedPercent: 80, resetsAt: soon, valueLabel: null }, { label: "weekly", usedPercent: 130, resetsAt: null, valueLabel: null }] },
     { provider: "openai", ok: false, windows: [], error: "Quota unavailable" },
   ],
 })
@@ -43,6 +43,8 @@ test("g c shows totals, spend, windows, quotas and breakdowns; a switches to all
   expect(text).toContain("Spend $12.34  (2 runs not priced yet)")
   expect(text).toMatch(/anthropic 5h\s+—\s+1\.5M/)
   expect(text).toMatch(/5h\s+█{16}░{4}\s+80% used\s+resets in 1h/)
+  // Over the limit: a full bar, and the real figure.
+  expect(text).toMatch(/weekly\s+█{20}\s+130% used/)
   expect(text).toContain("Quota unavailable")
   // Busiest agent first.
   expect(text.indexOf("Busy")).toBeLessThan(text.indexOf("Quiet"))

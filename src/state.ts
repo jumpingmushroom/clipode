@@ -1,5 +1,5 @@
 // ~/.local/state/clipode/kv.json: runtime choices such as the last company, open tabs and the picked theme.
-import { mkdir, readFile, writeFile } from "node:fs/promises"
+import { chmod, mkdir, readFile, writeFile } from "node:fs/promises"
 import { homedir } from "node:os"
 import { dirname, join } from "node:path"
 
@@ -14,8 +14,13 @@ export type State = {
   lastAssignee?: Record<string, string>
 }
 
+/** ~/.local/state/clipode, or under XDG_STATE_HOME when it is set. */
+export function stateDir(): string {
+  return join(process.env.XDG_STATE_HOME || join(homedir(), ".local", "state"), "clipode")
+}
+
 export function statePath(): string {
-  return join(process.env.XDG_STATE_HOME || join(homedir(), ".local", "state"), "clipode", "kv.json")
+  return join(stateDir(), "kv.json")
 }
 
 export async function loadState(path = statePath()): Promise<State> {
@@ -37,7 +42,9 @@ export function createStateWriter(initial: State, path = statePath()) {
       const snapshot = state
       chain = chain
         .then(() => mkdir(dirname(path), { recursive: true }))
-        .then(() => writeFile(path, JSON.stringify(snapshot, null, 2) + "\n"))
+        // 0600 like auth.json: the file names the instance and the last email.
+        .then(() => writeFile(path, JSON.stringify(snapshot, null, 2) + "\n", { mode: 0o600 }))
+        .then(() => chmod(path, 0o600))
         .catch(() => {})
       return chain
     },

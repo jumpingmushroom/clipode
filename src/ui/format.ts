@@ -20,8 +20,14 @@ export function age(iso: string | null | undefined, now = Date.now()): string {
 
 /** Compact count: 950, 12.3k, 4.5M, 1.2B. */
 export function count(n: number): string {
-  for (const [size, unit] of [[1e9, "B"], [1e6, "M"], [1e3, "k"]] as const) if (n >= size) return `${(n / size).toFixed(n >= size * 100 ? 0 : 1)}${unit}`
-  return String(n)
+  if (n < 1e3) return String(n)
+  for (const [size, unit] of [[1e3, "k"], [1e6, "M"], [1e9, "B"]] as const) {
+    // Round first, then choose precision and unit from the rounded value: 99960 is "100k", 999950 is "1.0M".
+    const one = (n / size).toFixed(1)
+    const text = Number(one) < 100 ? one : (n / size).toFixed(0)
+    if (Number(text) < 1000 || unit === "B") return `${text}${unit}`
+  }
+  return String(n) // not reached: "B" always returns
 }
 
 /** Cents as dollars: "$12.34". */

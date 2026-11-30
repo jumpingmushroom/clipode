@@ -3,7 +3,7 @@ import { createSignal } from "solid-js"
 import { cancelRun, getRun, getRunLog, listLiveRuns } from "../api/endpoints/runs.ts"
 import type { LiveRunSummary, RunDetail } from "../api/model.ts"
 import { createTranscriptReader, type TranscriptItem } from "../transcript/parse.ts"
-import { createResource } from "./resource.ts"
+import { cached, createResource } from "./resource.ts"
 import type { Session } from "./session.ts"
 export type { LiveRunSummary, RunDetail } from "../api/model.ts"
 export type { ToolEntry, TranscriptItem } from "../transcript/parse.ts"
@@ -96,10 +96,7 @@ export function createRunsStore(session: Session, companyId: string) {
     },
     live: createResource<LiveRunSummary[]>(() => listLiveRuns(session.client(), companyId), [], session.handleError),
     transcript(runId: string): Transcript {
-      if (!transcripts.has(runId)) transcripts.set(runId, createTranscript(session, runId))
-      return transcripts.get(runId)!
+      return cached(transcripts, runId, () => createTranscript(session, runId))
     },
   }
 }
-
-export type RunsStore = ReturnType<typeof createRunsStore>

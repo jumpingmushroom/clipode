@@ -105,5 +105,5 @@ export function createScrubber() {
   /** Scrubs the `content` of a run log: newline-separated JSON records whose chunks may hold JSON. */
   const scrubLog = (content: string): string => scrubJsonLines(content, "chunk")
 
-  return { scrub, scrubLog, fakeUuid }
+  return { scrub, scrubLog }
 }

@@ -1,7 +1,7 @@
 // Projects: status and task counts per project; enter shows the project's tasks. The sidebar shows the selected one.
 import { RGBA, TextAttributes, type ScrollBoxRenderable } from "@opentui/core"
 import { useBindings } from "@opentui/keymap/solid"
-import { createMemo, createSignal, For, onMount, Show } from "solid-js"
+import { createMemo, For, onMount, Show } from "solid-js"
 import type { ProjectSummary } from "../api/model.ts"
 import { useCommands } from "../keymap/commands.tsx"
 import { useRoute } from "../route.tsx"
@@ -9,6 +9,7 @@ import { useCompany } from "../store/context.tsx"
 import { IN_FLIGHT } from "../store/issues.ts"
 import { useTheme } from "../theme/context.tsx"
 import { fit } from "../ui/format.ts"
+import { useListCursor } from "../ui/list-cursor.ts"
 import { Frame, useMainWidth } from "./frame.tsx"
 import { SidebarHeader, SidebarLine } from "./inbox-sidebar.tsx"
 
@@ -19,7 +20,7 @@ export function ProjectsScreen(props: { version: string; sidebar: boolean }) {
   const { theme } = useTheme()
   const company = useCompany()
   const route = useRoute()
-  const [selected, setSelected] = createSignal(0)
+  const { setSelected, index, move } = useListCursor(() => projects().length, (i) => `project-row-${i}`, () => scroll)
   let scroll: ScrollBoxRenderable | undefined
 
   onMount(() => {
@@ -29,18 +30,13 @@ export function ProjectsScreen(props: { version: string; sidebar: boolean }) {
   })
 
   const projects = createMemo(() => company.issues.projects.data.filter((p) => !p.archived))
-  const current = () => projects()[Math.min(selected(), projects().length - 1)]
+  const current = () => projects()[index()]
   const counts = (p: ProjectSummary) => {
     const tasks = company.issues.list.data.filter((t) => t.projectId === p.id)
     return { open: tasks.filter((t) => !CLOSED.includes(t.status)).length, inFlight: tasks.filter((t) => IN_FLIGHT.includes(t.status)).length, done: tasks.filter((t) => t.status === "done").length }
   }
   const mainWidth = useMainWidth(() => props.sidebar, 4)
   const nameWidth = () => Math.max(12, mainWidth() - STATUS - 3 * COUNT)
-  const move = (delta: number) => {
-    const next = Math.max(0, Math.min(projects().length - 1, selected() + delta))
-    setSelected(next)
-    scroll?.scrollChildIntoView(`project-row-${next}`)
-  }
   const open = () => current() && route.navigate({ name: "tasks", projectId: current()!.id })
 
   useBindings(() => ({

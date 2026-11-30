@@ -2,24 +2,27 @@
 import { RGBA, TextAttributes, type ScrollBoxRenderable } from "@opentui/core"
 import { useBindings } from "@opentui/keymap/solid"
 import { createSignal, For, onCleanup, onMount, Show } from "solid-js"
+import type { AgentSummary } from "../store/agents.ts"
 import { useRoute } from "../route.tsx"
-import { useCompany } from "../store/context.tsx"
+import { useCompany, useStores } from "../store/context.tsx"
 import { LIVE_STATUSES } from "../store/runs.ts"
 import { useTheme } from "../theme/context.tsx"
 import { dateTime, fit } from "../ui/format.ts"
+import { useListCursor } from "../ui/list-cursor.ts"
 import { Spinner } from "../ui/spinner.tsx"
-import { useAgentNow, stateColor } from "./agents.tsx"
+import { AgentSidebar, useAgentNow, stateColor } from "./agents.tsx"
 import { Frame } from "./frame.tsx"
 import { runDuration } from "./thread.tsx"
-import { useAgentActions } from "./agent-actions.tsx"
+import { agentHints, useAgentActions } from "./agent-actions.tsx"
 
 export function AgentScreen(props: { id: string; version: string; sidebar: boolean }) {
   const { theme } = useTheme()
   const company = useCompany()
+  const { session } = useStores()
   const route = useRoute()
   const nowOf = useAgentNow()
   const runs = company.agents.runs(props.id)
-  const [selected, setSelected] = createSignal(0)
+  const { setSelected, index, move } = useListCursor(() => runs.data.length, (i) => `run-row-${i}`, () => scroll)
   const [now, setNow] = createSignal(Date.now())
   onMount(() => {
     void company.agents.list.load()
@@ -33,13 +36,8 @@ export function AgentScreen(props: { id: string; version: string; sidebar: boole
   const agent = () => company.agents.byId(props.id)
   useAgentActions(agent)
   let scroll: ScrollBoxRenderable | undefined
-  const move = (d: number) => {
-    const next = Math.max(0, Math.min(runs.data.length - 1, selected() + d))
-    setSelected(next)
-    scroll?.scrollChildIntoView(`run-row-${next}`)
-  }
   const open = () => {
-    const run = runs.data[selected()]
+    const run = runs.data[index()]
     if (run) route.navigate({ name: "run", id: run.id })
   }
   useBindings(() => ({
@@ -57,7 +55,9 @@ export function AgentScreen(props: { id: string; version: string; sidebar: boole
     <Frame
       view={`Agent · ${agent()?.name ?? ""}`}
       badge={company.attention.badge()}
-      hints={[["esc", "back"], ["j/k", "move"], ["enter", "open run"], ["w", "wake"], ["p", "pause/resume"], ...(agent()?.status === "error" ? [["x", "clear error"] as [string, string]] : []), ["ctrl+p", "commands"]]}
+      showSidebar={props.sidebar}
+      sidebar={<Show when={agent()}>{(a: () => AgentSummary) => <AgentSidebar agent={a()} now={now()} />}</Show>}
+      hints={[["esc", "back"], ["j/k", "move"], ["enter", "open run"], ...agentHints(session.client().writes, agent()), ["ctrl+p", "commands"]]}
       narrowHints={[["esc", "back"], ["enter", "open run"]]}
       version={props.version}
     >
@@ -90,7 +90,7 @@ export function AgentScreen(props: { id: string; version: string; sidebar: boole
                   id={`run-row-${i()}`}
                   flexDirection="row"
                   paddingLeft={2}
-                  backgroundColor={selected() === i() ? theme().selection : RGBA.fromInts(0, 0, 0, 0)}
+                  backgroundColor={index() === i() ? theme().selection : RGBA.fromInts(0, 0, 0, 0)}
                   onMouseDown={() => setSelected(i())}
                   onMouseUp={open}
                 >

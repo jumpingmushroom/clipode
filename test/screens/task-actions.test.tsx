@@ -147,6 +147,25 @@ test("every field: project, assignee, model, plan mode and private; the descript
   expect((second[1]!.body as { assigneeAgentId: string }).assigneeAgentId).toBe(picked)
 })
 
+test("with no assignee, tab skips the Model row", async () => {
+  app = await startApp({ route: { name: "tasks" } })
+  await app.frame()
+  app.mockInput.pressKey("n")
+  await app.frame()
+  await app.mockInput.typeText("Nobody yet")
+  await tab() // title
+  await tab() // project
+  await tab() // assignee
+  app.mockInput.pressEnter()
+  await app.frame()
+  await app.mockInput.typeText("Unassigned")
+  app.mockInput.pressEnter()
+  expect(await app.frame()).toContain("assign an agent to choose its model")
+  await tab() // mode, not model
+  app.mockInput.pressKey(" ")
+  expect(await app.frame()).toContain("● Plan")
+})
+
 test("an empty dialog is not sent", async () => {
   app = await startApp({ route: { name: "tasks" } })
   await app.frame()

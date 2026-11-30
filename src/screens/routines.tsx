@@ -9,6 +9,7 @@ import { useRoute } from "../route.tsx"
 import { useCompany } from "../store/context.tsx"
 import { useTheme } from "../theme/context.tsx"
 import { age, dateTime, fit, until } from "../ui/format.ts"
+import { useListCursor } from "../ui/list-cursor.ts"
 import { Frame, useMainWidth } from "./frame.tsx"
 import { SidebarHeader, SidebarLine } from "./inbox-sidebar.tsx"
 import { useRoutineActions } from "./routine-actions.tsx"
@@ -21,7 +22,7 @@ export function RoutinesScreen(props: { version: string; sidebar: boolean }) {
   const { theme } = useTheme()
   const company = useCompany()
   const route = useRoute()
-  const [selected, setSelected] = createSignal(0)
+  const { setSelected, index, move } = useListCursor(() => routines().length, (i) => `routine-row-${i}`, () => scroll)
   const [now, setNow] = createSignal(Date.now())
   let scroll: ScrollBoxRenderable | undefined
 
@@ -38,12 +39,7 @@ export function RoutinesScreen(props: { version: string; sidebar: boolean }) {
   const mainWidth = useMainWidth(() => props.sidebar, 4)
   const titleWidth = () => Math.max(12, mainWidth() - AGENT - SCHEDULE - NEXT - LAST - 2)
   const routines = () => company.routines.data
-  const current = () => routines()[Math.min(selected(), routines().length - 1)]
-  const move = (delta: number) => {
-    const next = Math.max(0, Math.min(routines().length - 1, selected() + delta))
-    setSelected(next)
-    scroll?.scrollChildIntoView(`routine-row-${next}`)
-  }
+  const current = () => routines()[index()]
   const open = () => current() && route.navigate({ name: "routine", id: current()!.id })
   const openTask = () => {
     const id = current() && taskOf(current()!)

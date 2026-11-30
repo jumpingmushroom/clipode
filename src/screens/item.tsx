@@ -320,8 +320,8 @@ function NotYet() {
 function Body(props: { item: InboxItem; detail: ItemDetail } & Pick) {
   const { theme } = useTheme()
   const company = useCompany()
-  const d = props.detail
-  const all = () => (props.choices.length ? props.choices : inert(d))
+  const d = () => props.detail
+  const all = () => (props.choices.length ? props.choices : inert(d()))
   const links = useTaskRefs()
   const pick = () => ({ choices: props.choices, cursor: props.cursor, selection: props.selection, onPick: props.onPick })
   return (
@@ -335,7 +335,7 @@ function Body(props: { item: InboxItem; detail: ItemDetail } & Pick) {
         </box>
       }
     >
-      <Match when={d.kind === "question" && d}>
+      <Match when={d().kind === "question" && d()}>
         {(q: Accessor<Extract<ItemDetail, { kind: "question" }>>) => (
           <box flexDirection="column">
           <Show when={q().context}>
@@ -358,7 +358,7 @@ function Body(props: { item: InboxItem; detail: ItemDetail } & Pick) {
           </box>
         )}
       </Match>
-      <Match when={d.kind === "confirmation" && d}>
+      <Match when={d().kind === "confirmation" && d()}>
         {(c: Accessor<Extract<ItemDetail, { kind: "confirmation" }>>) => (
           <box flexDirection="column">
             <Markdown content={c().prompt} links={links} />
@@ -374,7 +374,7 @@ function Body(props: { item: InboxItem; detail: ItemDetail } & Pick) {
           </box>
         )}
       </Match>
-      <Match when={d.kind === "approval" && d}>
+      <Match when={d().kind === "approval" && d()}>
         {(a: Accessor<Extract<ItemDetail, { kind: "approval" }>>) => (
           <box flexDirection="column">
             <Markdown content={a().summary} links={links} />
@@ -400,7 +400,7 @@ function Body(props: { item: InboxItem; detail: ItemDetail } & Pick) {
           </box>
         )}
       </Match>
-      <Match when={d.kind === "review" && d}>
+      <Match when={d().kind === "review" && d()}>
         {(r: Accessor<Extract<ItemDetail, { kind: "review" }>>) => (
           <box flexDirection="column">
             <text fg={theme().text}>{r().whyNow}</text>
@@ -421,7 +421,7 @@ function Body(props: { item: InboxItem; detail: ItemDetail } & Pick) {
           </box>
         )}
       </Match>
-      <Match when={d.kind === "failed_run" && d}>
+      <Match when={d().kind === "failed_run" && d()}>
         {(f: Accessor<Extract<ItemDetail, { kind: "failed_run" }>>) => (
           <box flexDirection="column">
             <Section title="Error" />
@@ -436,7 +436,7 @@ function Body(props: { item: InboxItem; detail: ItemDetail } & Pick) {
           </box>
         )}
       </Match>
-      <Match when={d.kind === "agent_error" && d}>
+      <Match when={d().kind === "agent_error" && d()}>
         {(e: Accessor<Extract<ItemDetail, { kind: "agent_error" }>>) => (
           <box flexDirection="column">
             <text fg={theme().text}>{props.item.whyNow}</text>
@@ -452,7 +452,7 @@ function Body(props: { item: InboxItem; detail: ItemDetail } & Pick) {
           </box>
         )}
       </Match>
-      <Match when={d.kind === "decision" && d}>
+      <Match when={d().kind === "decision" && d()}>
         {(dec: Accessor<Extract<ItemDetail, { kind: "decision" }>>) => (
           <box flexDirection="column">
             <Markdown content={dec().body} links={links} />
@@ -469,7 +469,7 @@ function Body(props: { item: InboxItem; detail: ItemDetail } & Pick) {
           </box>
         )}
       </Match>
-      <Match when={d.kind === "recovery" && d}>
+      <Match when={d().kind === "recovery" && d()}>
         {(r: Accessor<Extract<ItemDetail, { kind: "recovery" }>>) => (
           <box flexDirection="column">
             <text fg={theme().text}>{props.item.whyNow}</text>
@@ -485,7 +485,7 @@ function Body(props: { item: InboxItem; detail: ItemDetail } & Pick) {
           </box>
         )}
       </Match>
-      <Match when={d.kind === "blocked" && d}>
+      <Match when={d().kind === "blocked" && d()}>
         {(b: Accessor<Extract<ItemDetail, { kind: "blocked" }>>) => (
           <box flexDirection="column">
             <text fg={theme().text}>{props.item.whyNow}</text>

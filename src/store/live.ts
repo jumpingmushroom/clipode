@@ -11,12 +11,14 @@ const DEFAULT_POLL: PollIntervals = { inbox: 30, list: 60 }
 const UNFOCUSED_FACTOR = 4
 
 function debounce(fn: () => void, ms = 300) {
-  let timer: ReturnType<typeof setTimeout> | null = null
-  return () => {
-    if (timer) clearTimeout(timer)
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const run = () => {
+    clearTimeout(timer)
     timer = setTimeout(fn, ms)
     timer.unref?.()
   }
+  run.cancel = () => clearTimeout(timer)
+  return run
 }
 
 const str = (v: unknown) => (typeof v === "string" ? v : null)
@@ -57,19 +59,10 @@ export function startLiveSync(
   const refreshCommentary = debounce(ifOpened(company.commentary))
   const refreshDashboard = debounce(ifOpened(company.dashboard))
   const refreshRecentRuns = debounce(ifOpened(company.recentRuns))
-  const refreshAll = () => {
-    refreshInbox()
-    refreshTasks()
-    refreshRuns()
-    refreshAgents()
-    refreshActivity()
-    refreshRoutines()
-    refreshDecided()
-    refreshArtifacts()
-    refreshCommentary()
-    refreshDashboard()
-    refreshRecentRuns()
-  }
+  // What polling fetches at the inbox interval and at the list interval; a resync fetches both.
+  const inboxGroup = [refreshInbox, refreshRuns]
+  const listGroup = [refreshTasks, refreshAgents, refreshActivity, refreshRoutines, refreshDecided, refreshArtifacts, refreshCommentary, refreshDashboard, refreshRecentRuns]
+  const refreshAll = () => [...inboxGroup, ...listGroup].forEach((f) => f())
 
   const onEvent = (event: LiveEvent) => {
     const { issueId, runId, entityType } = eventIds(event)
@@ -129,21 +122,11 @@ export function startLiveSync(
     const now = Date.now()
     if (now - lastInbox >= poll.inbox * 1000 * factor) {
       lastInbox = now
-      void company.attention.refresh()
-      void company.runs.live.refresh()
+      inboxGroup.forEach((f) => f())
     }
     if (now - lastList >= poll.list * 1000 * factor) {
       lastList = now
-      void company.issues.list.refresh()
-      void company.issues.mine.refresh()
-      void company.agents.list.refresh()
-      ifOpened(company.activity)()
-      ifOpened(company.routines)()
-      ifOpened(company.decided)()
-      ifOpened(company.artifacts)()
-      ifOpened(company.commentary)()
-      ifOpened(company.dashboard)()
-      ifOpened(company.recentRuns)()
+      listGroup.forEach((f) => f())
     }
   }, 1000)
   tick.unref?.()
@@ -152,6 +135,7 @@ export function startLiveSync(
     reconnect: () => live.reconnect(),
     stop() {
       clearInterval(tick)
+      for (const f of [...inboxGroup, ...listGroup]) f.cancel()
       live.close()
     },
   }

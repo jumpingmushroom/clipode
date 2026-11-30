@@ -1,7 +1,7 @@
 // Sign-in, sign-out, session check, and the per-instance cookie store. The password is never stored.
 import { chmod, mkdir, readFile, rename, writeFile } from "node:fs/promises"
-import { homedir } from "node:os"
 import { dirname, join } from "node:path"
+import { stateDir } from "../state.ts"
 import { ApiError, type Client } from "./client.ts"
 
 export type SessionUser = { id: string; email: string | null; name: string | null }
@@ -56,8 +56,7 @@ export async function getSession(client: Client): Promise<Session | null> {
 type AuthFile = Record<string, { cookie: string; savedAt: string }>
 
 export function authFilePath(): string {
-  const state = process.env.XDG_STATE_HOME || join(homedir(), ".local", "state")
-  return join(state, "clipode", "auth.json")
+  return join(stateDir(), "auth.json")
 }
 
 async function readAuthFile(path: string): Promise<AuthFile> {

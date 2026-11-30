@@ -47,9 +47,12 @@ export function parseAcpLine(p: Record<string, unknown>, line: string, ts: strin
           ? { ...record, ...(status && record.status === undefined ? { status } : {}), ...(text && record.text === undefined ? { text } : {}) }
           : p.input
     const done = status === "completed" || status === "failed" || status === "cancelled"
+    // Without an id, a call and its result from the same line share a key from that line; the name alone would merge
+    // separate calls of one tool.
+    const key = id || (done ? `${name}@${ts}` : undefined)
     // A finishing update only adds the output; the call's name and command came before.
-    const events: TranscriptEvent[] = done && asString(p.tag) === "tool_call_update" ? [] : [{ kind: "tool_call", ts, name, toolUseId: id || undefined, input }]
-    if (done) events.push({ kind: "tool_result", ts, toolUseId: id || name, toolName: name, content: unwrapOutput(text) || status, isError: status !== "completed" })
+    const events: TranscriptEvent[] = done && asString(p.tag) === "tool_call_update" ? [] : [{ kind: "tool_call", ts, name, toolUseId: key, input }]
+    if (done) events.push({ kind: "tool_result", ts, toolUseId: key!, toolName: name, content: unwrapOutput(text) || status, isError: status !== "completed" })
     return events
   }
   if (type === "acpx.tool_result") {

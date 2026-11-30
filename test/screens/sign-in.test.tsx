@@ -87,3 +87,16 @@ test("a lone email is not sent: the password field takes focus", async () => {
   await Bun.sleep(50)
   expect(app.server.requests.some((r) => r.includes("sign-in"))).toBe(false)
 })
+
+test("a blank-only email counts as empty: the email field takes focus instead of signing in", async () => {
+  app = await startApp({ signedIn: false })
+  await app.frame()
+  await type(app.server.url)
+  app.mockInput.pressTab()
+  await type("   ")
+  app.mockInput.pressTab()
+  await type("secret")
+  app.mockInput.pressEnter()
+  await Bun.sleep(50)
+  expect(app.server.requests.some((r) => r.includes("sign-in"))).toBe(false)
+})

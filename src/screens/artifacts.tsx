@@ -9,6 +9,7 @@ import { useRoute } from "../route.tsx"
 import { useCompany } from "../store/context.tsx"
 import { useTheme } from "../theme/context.tsx"
 import { age, dateTime, fit } from "../ui/format.ts"
+import { useListCursor } from "../ui/list-cursor.ts"
 import { Frame, useMainWidth } from "./frame.tsx"
 import { SidebarHeader, SidebarLine } from "./inbox-sidebar.tsx"
 
@@ -18,7 +19,7 @@ export function ArtifactsScreen(props: { version: string; sidebar: boolean }) {
   const { theme } = useTheme()
   const company = useCompany()
   const route = useRoute()
-  const [selected, setSelected] = createSignal(0)
+  const { setSelected, index, move } = useListCursor(() => entries().length, (i) => `artifact-row-${i}`, () => scroll)
   const [now, setNow] = createSignal(Date.now())
   let scroll: ScrollBoxRenderable | undefined
 
@@ -30,15 +31,10 @@ export function ArtifactsScreen(props: { version: string; sidebar: boolean }) {
   onCleanup(() => clearInterval(tick))
 
   const entries = () => company.artifacts.data
-  const current = () => entries()[Math.min(selected(), entries().length - 1)]
+  const current = () => entries()[index()]
   const agent = (a: Artifact) => company.agents.byId(a.agentId)?.name ?? ""
   const mainWidth = useMainWidth(() => props.sidebar, 2)
   const titleWidth = () => Math.max(10, mainWidth() - 2 - 4 - 2 - 10 - 12)
-  const move = (delta: number) => {
-    const next = Math.max(0, Math.min(entries().length - 1, selected() + delta))
-    setSelected(next)
-    scroll?.scrollChildIntoView(`artifact-row-${next}`)
-  }
   const openTask = () => {
     const issue = current()?.issue
     if (issue) route.navigate({ name: "thread", id: issue.id })

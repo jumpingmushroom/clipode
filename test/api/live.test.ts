@@ -116,6 +116,32 @@ test("a reconnect while a failed connect is being checked leaves one socket, not
   live.close()
 })
 
+test("a reconnect during a check whose new socket also fails schedules one reconnect, not two", async () => {
+  const s = wsServer()
+  const answers: ((v: "ok") => void)[] = []
+  const live = connectLive({
+    url: s.url,
+    headers: () => ({}),
+    onEvent: () => {},
+    onState: () => {},
+    onResync: () => {},
+    check: () => new Promise((done) => answers.push(done)),
+    onUnauthorized: () => {},
+    baseDelayMs: 10,
+  })
+  await until(() => s.sockets.length === 1)
+  s.sockets[0]!.close()
+  await until(() => answers.length === 1)
+  live.reconnect()
+  await until(() => s.sockets.length === 2)
+  s.sockets[1]!.close()
+  await until(() => answers.length === 2)
+  for (const answer of answers) answer("ok")
+  await Bun.sleep(80)
+  expect(s.sockets).toHaveLength(3)
+  live.close()
+})
+
 test("a server that accepts and then drops each connection is asked again later and later", async () => {
   const server = Bun.serve({ port: 0, fetch: (req, srv) => (srv.upgrade(req) ? undefined : new Response("no", { status: 400 })), websocket: { open: (ws) => ws.close(1013, "busy"), message() {} } })
   servers.push(server)

@@ -9,6 +9,7 @@ import { useRoute } from "../route.tsx"
 import { useCompany, useStores } from "../store/context.tsx"
 import { useTheme } from "../theme/context.tsx"
 import { age, dateTime, fit } from "../ui/format.ts"
+import { useListCursor } from "../ui/list-cursor.ts"
 import { Frame } from "./frame.tsx"
 import { CommentaryRow, CommentarySidebar } from "./commentary.tsx"
 import { SidebarHeader, SidebarLine } from "./inbox-sidebar.tsx"
@@ -21,7 +22,7 @@ export function ActivityScreen(props: { version: string; sidebar: boolean }) {
   const [all, setAll] = createSignal(false)
   const [commentary, setCommentary] = createSignal(false)
   const [opened, setOpened] = createSignal<string | null>(null)
-  const [selected, setSelected] = createSignal(0)
+  const { setSelected, index, move } = useListCursor(() => count(), (i) => `activity-row-${i}`, () => scroll)
   const [now, setNow] = createSignal(Date.now())
   let scroll: ScrollBoxRenderable | undefined
 
@@ -34,9 +35,9 @@ export function ActivityScreen(props: { version: string; sidebar: boolean }) {
   onCleanup(() => clearInterval(tick))
 
   const entries = createMemo(() => company.activity.data.filter((e) => all() || !e.minor))
-  const current = () => entries()[Math.min(selected(), entries().length - 1)]
+  const current = () => entries()[index()]
   const notes = () => company.commentary.data
-  const note = () => notes()[Math.min(selected(), notes().length - 1)]
+  const note = () => notes()[index()]
   const count = () => (commentary() ? notes().length : entries().length)
   const actor = (e: ActivityEntry) =>
     e.actor.type === "agent"
@@ -57,11 +58,6 @@ export function ActivityScreen(props: { version: string; sidebar: boolean }) {
     if (e.target?.kind === "agent") return company.agents.byId(e.target.id)?.name ?? ""
     if (e.target?.kind === "run") return company.agents.byId(e.target.agentId)?.name ?? ""
     return ""
-  }
-  const move = (delta: number) => {
-    const next = Math.max(0, Math.min(count() - 1, selected() + delta))
-    setSelected(next)
-    scroll?.scrollChildIntoView(`activity-row-${next}`)
   }
   const open = () => {
     if (commentary()) {
@@ -94,7 +90,7 @@ export function ActivityScreen(props: { version: string; sidebar: boolean }) {
   }
   useCommands(() => [
     { name: "activity.commentary", title: commentary() ? "Show activity" : "Show agent commentary", category: "View", keys: "c", run: toggleCommentary },
-    { name: "activity.all", title: all() ? "Hide bookkeeping" : "Show all activity", category: "View", keys: "a", run: () => (setSelected(0), setAll((v) => !v)) },
+    ...(commentary() ? [] : [{ name: "activity.all", title: all() ? "Hide bookkeeping" : "Show all activity", category: "View", keys: "a", run: () => (setSelected(0), setAll((v) => !v)) }]),
     { name: "activity.refresh", title: "Refresh", category: "View", keys: "r", run: () => void (commentary() ? company.commentary : company.activity).refresh() },
   ])
 

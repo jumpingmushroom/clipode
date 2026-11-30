@@ -294,7 +294,6 @@ export async function updateTask(client: Client, issueId: string, patch: TaskPat
   return toTask(await client.request<IssueRow>("PATCH", `/api/issues/${id(issueId)}`, { body }))
 }
 
-/** Uploads a local file to a task. The server decides which types and sizes it accepts. */
 /** Uploads one file to a task and returns the attachment's id, which a comment can then carry. */
 export async function uploadAttachment(client: Client, companyId: string, issueId: string, path: string): Promise<string> {
   const form = new FormData()

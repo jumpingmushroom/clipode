@@ -33,10 +33,12 @@ export function SignInScreen(props: { version: string }) {
   const submit = () => {
     if (session.state.status === "signing-in") return
     // Email and password go together; both empty tries a local instance that needs no sign-in.
-    if (!url() || !!email() !== !!password()) return focusField(!url() ? "url" : !email() ? "email" : "password")
+    const u = url().trim()
+    const e = email().trim()
+    if (!u || !!e !== !!password()) return focusField(!u ? "url" : !e ? "email" : "password")
     const pw = password()
     setPassword("")
-    void session.signIn(url().trim(), email().trim(), pw)
+    void session.signIn(u, e, pw)
   }
 
   useBindings(() => ({

@@ -5,6 +5,11 @@ import type { AgentSummary } from "../store/agents.ts"
 import { useCompany, useStores } from "../store/context.tsx"
 import { afterDispatch, useDialog } from "../ui/dialog.tsx"
 import { useToast } from "../ui/toast.tsx"
+import { toastRun } from "../ui/toast-run.ts"
+
+/** Footer hints for the keys useAgentActions binds: none without writes, x only for an agent in error. */
+export const agentHints = (writes: boolean, agent: AgentSummary | undefined): [string, string][] =>
+  writes ? [["w", "wake"], ["p", "pause/resume"], ...(agent?.status === "error" ? [["x", "clear error"] as [string, string]] : [])] : []
 
 export function useAgentActions(agent: () => AgentSummary | undefined) {
   const { session } = useStores()
@@ -12,7 +17,7 @@ export function useAgentActions(agent: () => AgentSummary | undefined) {
   const toast = useToast()
   const dialogs = createDialogs(useDialog())
 
-  const run = (done: string, action: () => Promise<void>) => action().then(() => toast.show(done, "success"), (err) => toast.error(err))
+  const run = (done: string, action: () => Promise<void>) => toastRun(toast, done, action)
   // Dialogs open after the key dispatch: the keymap forbids adding layers during one.
   const wake = () =>
     afterDispatch(async () => {

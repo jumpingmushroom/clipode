@@ -69,3 +69,11 @@ test("an ACP terminal call sent as several updates becomes one call with its com
   expect(items).toHaveLength(1)
   expect(items[0]).toMatchObject({ kind: "tool", name: "Terminal", input: { command: "sleep 8; date" }, output: "Wed Nov 25 13:44:07 CET 2026", status: "done" })
 })
+
+test("ACP calls without an id pair with their own results and stay separate", () => {
+  const call = (ts: string) => rec("stdout", JSON.stringify({ type: "acpx.tool_call", name: "Read", status: "completed", text: `out ${ts}`, tag: "tool_call" }) + "\n", ts)
+  const items = parseLog(log(call("2026-11-20T10:00:00.000Z"), call("2026-11-20T10:00:01.000Z")))
+  expect(items).toHaveLength(2)
+  expect(items[0]).toMatchObject({ kind: "tool", name: "Read", output: "out 2026-11-20T10:00:00.000Z", status: "done" })
+  expect(items[1]).toMatchObject({ kind: "tool", name: "Read", output: "out 2026-11-20T10:00:01.000Z", status: "done" })
+})

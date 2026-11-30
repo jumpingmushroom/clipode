@@ -53,7 +53,8 @@ export function TaskDialog(props: {
   const live = <T extends { isDestroyed: boolean }>(r: T | undefined) => (r && !r.isDestroyed ? r : undefined)
   const texts = () => ({ description: live(description)?.plainText ?? form().description, title: live(title)?.value ?? form().title })
 
-  const fields = (): Field[] => (props.edit ? ["description", "title", "project", "assignee"] : ["description", "title", "project", "assignee", "model", "mode", "private", "files"])
+  // Model is plain text until an agent is assigned, so tab skips it.
+  const fields = (): Field[] => (props.edit ? ["description", "title", "project", "assignee"] : ["description", "title", "project", "assignee", ...(assignee() ? (["model"] as const) : []), "mode", "private", "files"])
   const set = (patch: Partial<TaskForm>) => setForm((f) => ({ ...f, ...patch }))
   const agents = () => company.agents.active()
   const assignee = () => agents().find((a) => a.id === form().assigneeAgentId)
@@ -205,7 +206,7 @@ export function TaskDialog(props: {
         <box flexDirection="column" paddingLeft={DIALOG_INSET} paddingRight={DIALOG_INSET} gap={1}>
           <box flexDirection="row" onMouseUp={() => setFocus("description")}>
             {label("description", "Description")}
-            <TextArea mode="modal" background="background" initial={form().description} maxLines={8} placeholder="What should be done? Markdown" ref={(r) => (description = r)} onImage={(png) => void saveImage(png).then((path) => addFiles({ files: [path], problem: null }))} />
+            <TextArea mode="modal" background="background" initial={form().description} maxLines={8} placeholder="What should be done? Markdown" ref={(r) => (description = r)} onImage={(png) => void saveImage(png).then((path) => addFiles({ files: [path], problem: null }), (err) => setError(err instanceof Error ? err.message : String(err)))} />
           </box>
           <box flexDirection="row" onMouseUp={() => setFocus("title")}>
             {label("title", "Title")}

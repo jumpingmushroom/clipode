@@ -21,13 +21,22 @@ const newer = (a: string, b: string) => {
   return false
 }
 
+async function download(get: typeof fetch, url: string): Promise<Response> {
+  const r = await get(url)
+  if (!r.ok) throw new Error(`download failed: HTTP ${r.status} for ${url.split("/").pop()}`)
+  return r
+}
+
 export async function update(opts: { current: string; target: string; api?: string; fetchImpl?: typeof fetch }): Promise<UpdateResult> {
   const get = opts.fetchImpl ?? fetch
   const api = opts.api ?? `https://api.github.com/repos/${REPO}/releases/latest`
-  const release = (await (await get(api, { headers: { Accept: "application/vnd.github+json" } })).json()) as {
+  const res = await get(api, { headers: { Accept: "application/vnd.github+json" } })
+  const release = (await res.json().catch(() => ({}))) as {
     tag_name?: string
     assets?: { name: string; browser_download_url: string }[]
+    message?: string
   }
+  if (!res.ok) throw new Error(`release check failed: HTTP ${res.status}${release.message ? ` (${release.message})` : ""}`)
   const version = (release.tag_name ?? "").replace(/^v/, "")
   if (!version) throw new Error("no release found")
   if (!newer(version, opts.current)) return { status: "current", version: opts.current }
@@ -36,8 +45,8 @@ export async function update(opts: { current: string; target: string; api?: stri
   const sums = release.assets?.find((a) => a.name === "SHA256SUMS")
   if (!asset || !sums) throw new Error(`release ${version} has no ${assetName()} or SHA256SUMS`)
   const [gz, list] = await Promise.all([
-    get(asset.browser_download_url).then((r) => r.arrayBuffer()),
-    get(sums.browser_download_url).then((r) => r.text()),
+    download(get, asset.browser_download_url).then((r) => r.arrayBuffer()),
+    download(get, sums.browser_download_url).then((r) => r.text()),
   ])
   const expected = list.split("\n").find((l) => l.trim().endsWith(` ${asset.name}`))?.split(/\s+/)[0]
   const actual = createHash("sha256").update(new Uint8Array(gz)).digest("hex")

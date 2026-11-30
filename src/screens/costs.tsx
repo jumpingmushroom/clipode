@@ -112,7 +112,7 @@ export function CostsScreen(props: { version: string; sidebar: boolean }) {
                         <For each={q.windows}>
                           {(w) => {
                             const used = w.usedPercent ?? 0
-                            const filled = Math.round((used / 100) * BAR)
+                            const filled = Math.min(BAR, Math.max(0, Math.round((used / 100) * BAR)))
                             return (
                               <text fg={theme().text} paddingLeft={2} wrapMode="none">
                                 {fit(w.label, 14)}

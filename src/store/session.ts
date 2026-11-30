@@ -135,6 +135,12 @@ export function createSession(opts: SessionOptions = {}) {
       const reason = (err as { body?: { error?: unknown } }).body?.error
       return new Error(`Not sent: ${typeof reason === "string" ? reason : (err as Error).message}`)
     },
+    /** Sends a write, once more after a network error (send reuses its idempotency key), wording a refusal with notSent. */
+    sendRetrying<T>(send: () => Promise<T>): Promise<T> {
+      return send()
+        .catch((err) => (err instanceof ApiError && err.kind === "network" ? send() : Promise.reject(err)))
+        .catch((err) => Promise.reject(api.notSent(err)))
+    },
   }
   return api
 }

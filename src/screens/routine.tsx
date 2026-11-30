@@ -8,6 +8,7 @@ import { useCompany } from "../store/context.tsx"
 import { useTheme } from "../theme/context.tsx"
 import type { Theme } from "../theme/tokens.ts"
 import { dateTime, fit, until } from "../ui/format.ts"
+import { useListCursor } from "../ui/list-cursor.ts"
 import { Markdown } from "../ui/markdown.tsx"
 import { Frame } from "./frame.tsx"
 import { SidebarHeader, SidebarLine } from "./inbox-sidebar.tsx"
@@ -28,7 +29,7 @@ export function RoutineScreen(props: { id: string; version: string; sidebar: boo
   const links = useTaskRefs()
   const detail = company.routine.detail(props.id)
   const runs = company.routine.runs(props.id)
-  const [selected, setSelected] = createSignal(0)
+  const { setSelected, index, move } = useListCursor(() => runs.data.length, (i) => `routine-run-${i}`, () => scroll)
   const [now, setNow] = createSignal(Date.now())
   let scroll: ScrollBoxRenderable | undefined
 
@@ -44,13 +45,8 @@ export function RoutineScreen(props: { id: string; version: string; sidebar: boo
 
   const r = () => detail.data
   useRoutineActions(() => r() ?? undefined)
-  const move = (delta: number) => {
-    const next = Math.max(0, Math.min(runs.data.length - 1, selected() + delta))
-    setSelected(next)
-    scroll?.scrollChildIntoView(`routine-run-${next}`)
-  }
   const open = () => {
-    const taskId = runs.data[selected()]?.taskId
+    const taskId = runs.data[index()]?.taskId
     if (taskId) route.navigate({ name: "thread", id: taskId })
   }
   useBindings(() => ({
@@ -120,7 +116,7 @@ export function RoutineScreen(props: { id: string; version: string; sidebar: boo
                   <box
                     id={`routine-run-${i()}`}
                     flexDirection="row"
-                    backgroundColor={selected() === i() ? theme().selection : RGBA.fromInts(0, 0, 0, 0)}
+                    backgroundColor={index() === i() ? theme().selection : RGBA.fromInts(0, 0, 0, 0)}
                     onMouseDown={() => setSelected(i())}
                     onMouseUp={open}
                   >

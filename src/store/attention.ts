@@ -51,11 +51,18 @@ export function createAttentionStore(session: Session, companyId: string) {
   const [hidden, setHidden] = createSignal<string[]>([])
   const [details, setDetails] = createStore<Record<string, { status: "loading" | "ready" | "error"; detail?: ItemDetail; error?: string }>>({})
   const interactions = new Map<string, ReturnType<typeof getInteractions>>()
+  // Bumped by refresh(), so a detail fetched before it does not land in the cleared cache as ready.
+  let generation = 0
 
   async function fetchDetail(item: InboxItem): Promise<ItemDetail> {
     const client = session.client()
     const forIssue = (issueId: string) => {
-      if (!interactions.has(issueId)) interactions.set(issueId, getInteractions(client, issueId))
+      if (!interactions.has(issueId)) {
+        const request = getInteractions(client, issueId)
+        // A failed read is not kept, so opening the item again asks again.
+        request.catch(() => interactions.get(issueId) === request && interactions.delete(issueId))
+        interactions.set(issueId, request)
+      }
       return interactions.get(issueId)!
     }
     switch (item.kind) {
@@ -174,17 +181,19 @@ export function createAttentionStore(session: Session, companyId: string) {
     open(item: InboxItem) {
       if (details[item.id]?.status === "ready" || details[item.id]?.status === "loading") return
       setDetails(item.id, { status: "loading" })
+      const asked = generation
       fetchDetail(item).then(
-        (detail) => setDetails(item.id, { status: "ready", detail }),
+        (detail) => asked === generation && setDetails(item.id, { status: "ready", detail }),
         (err: unknown) => {
           session.handleError(err)
-          setDetails(item.id, { status: "error", error: err instanceof Error ? err.message : String(err) })
+          if (asked === generation) setDetails(item.id, { status: "error", error: err instanceof Error ? err.message : String(err) })
         },
       )
     },
     detail: (id: string) => details[id],
     /** Drops cached details, for a refresh after a live event. */
     refresh() {
+      generation++
       interactions.clear()
       // reconcile replaces the store; setDetails({}) would merge nothing into it and keep every cached detail.
       setDetails(reconcile({}))
@@ -192,5 +201,3 @@ export function createAttentionStore(session: Session, companyId: string) {
     },
   }
 }
-
-export type AttentionStore = ReturnType<typeof createAttentionStore>

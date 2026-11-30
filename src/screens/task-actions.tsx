@@ -10,6 +10,8 @@ import { PRIORITY, STATUS_GROUPS } from "./tasks.tsx"
 import { TaskDialog } from "./task-dialog.tsx"
 import { AttachPrompt, type Added } from "./attach-prompt.tsx"
 
+const notAttached = (failed: { path: string; reason: string }[]) => `not attached: ${failed.map((f) => `${f.path.split("/").pop()} (${f.reason})`).join(", ")}`
+
 export function useTaskActions(task: () => TaskSummary | undefined, opts: { description?: () => string | null } = {}) {
   const { session } = useStores()
   const company = useCompany()
@@ -94,7 +96,7 @@ export function useTaskActions(task: () => TaskSummary | undefined, opts: { desc
         const { failed } = await company.issues.attach(t.id, added.files)
         company.issues.refreshThread(t.id)
         const sent = added.files.length - failed.length
-        if (failed.length) toast.show(`${sent ? `${t.identifier ?? "Task"}: ${sent} attached; ` : ""}not attached: ${failed.map((f) => `${f.path.split("/").pop()} (${f.reason})`).join(", ")}`, "warning", 8000)
+        if (failed.length) toast.show(`${sent ? `${t.identifier ?? "Task"}: ${sent} attached; ` : ""}${notAttached(failed)}`, "warning", 8000)
         else toast.show(`${t.identifier ?? "Task"}: ${sent} file${sent === 1 ? "" : "s"} attached`, "success")
       }
       dialog.replace(() => <AttachPrompt onDone={(added) => void done(added)} />)
@@ -124,7 +126,7 @@ export function useTaskActions(task: () => TaskSummary | undefined, opts: { desc
               // Files go up once the task exists, as in the web UI; the task stays even if some are refused.
               const { failed } = form.files.length ? await company.issues.attach(created.id, form.files) : { failed: [] }
               dialog.clear()
-              if (failed.length) toast.show(`${created.identifier ?? "Task"} created; not attached: ${failed.map((f) => `${f.path.split("/").pop()} (${f.reason})`).join(", ")}`, "warning", 8000)
+              if (failed.length) toast.show(`${created.identifier ?? "Task"} created; ${notAttached(failed)}`, "warning", 8000)
               else toast.show(`${created.identifier ?? "Task"} created${form.files.length ? ` with ${form.files.length} file${form.files.length === 1 ? "" : "s"}` : ""}`, "success")
               route.navigate({ name: "thread", id: created.id })
             }}

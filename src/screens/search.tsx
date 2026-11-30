@@ -43,6 +43,7 @@ export function SearchDialog() {
         (err: unknown) => {
           if (n !== latest) return
           setResults([])
+          setMore(false)
           setStatus(err instanceof ApiError && err.status === 429 ? "Too many searches; wait a moment and type again" : `Search failed: ${(err as Error).message}`)
         },
       )

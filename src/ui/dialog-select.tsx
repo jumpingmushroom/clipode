@@ -83,7 +83,7 @@ export function DialogSelect<T>(props: SelectProps<T>) {
   const move = (delta: number) => {
     const count = flat().length
     if (count === 0) return
-    const next = (selected() + delta + count) % count
+    const next = (((selected() + delta) % count) + count) % count
     setSelected(next)
     scroll?.scrollChildIntoView?.(`row-${next}`)
   }

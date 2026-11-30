@@ -5,14 +5,15 @@ import { createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-j
 import { useCommands } from "../keymap/commands.tsx"
 import { useRoute } from "../route.tsx"
 import type { AgentSummary } from "../store/agents.ts"
-import { useCompany } from "../store/context.tsx"
+import { useCompany, useStores } from "../store/context.tsx"
 import { useTheme } from "../theme/context.tsx"
 import type { Theme } from "../theme/tokens.ts"
 import { elapsed, fit } from "../ui/format.ts"
+import { useListCursor } from "../ui/list-cursor.ts"
 import { Spinner } from "../ui/spinner.tsx"
 import { Frame } from "./frame.tsx"
 import { SidebarHeader, SidebarLine } from "./inbox-sidebar.tsx"
-import { useAgentActions } from "./agent-actions.tsx"
+import { agentHints, useAgentActions } from "./agent-actions.tsx"
 
 /** What an agent is doing now, from live runs and the inbox. */
 export function useAgentNow() {
@@ -41,11 +42,12 @@ const STATUS_TITLES: Record<string, string> = { running: "running", paused: "pau
 
 /** With a status, only agents in it (from a dashboard count); esc shows all again. */
 export function AgentsScreen(props: { version: string; sidebar: boolean; status?: string }) {
+  const { session } = useStores()
   const { theme } = useTheme()
   const company = useCompany()
   const route = useRoute()
   const nowOf = useAgentNow()
-  const [selected, setSelected] = createSignal(0)
+  const { setSelected, index, move } = useListCursor(() => agents().length, (i) => `agent-row-${i}`, () => scroll)
   const [now, setNow] = createSignal(Date.now())
   let scroll: ScrollBoxRenderable | undefined
 
@@ -59,13 +61,8 @@ export function AgentsScreen(props: { version: string; sidebar: boolean; status?
   onCleanup(() => clearInterval(tick))
 
   const agents = createMemo(() => company.agents.active().filter((a) => !props.status || a.status === props.status))
-  const current = () => agents()[Math.min(selected(), agents().length - 1)]
+  const current = () => agents()[index()]
   useAgentActions(current)
-  const move = (delta: number) => {
-    const next = Math.max(0, Math.min(agents().length - 1, selected() + delta))
-    setSelected(next)
-    scroll?.scrollChildIntoView(`agent-row-${next}`)
-  }
   const open = () => current() && route.navigate({ name: "agent", id: current()!.id })
 
   useBindings(() => ({
@@ -85,7 +82,7 @@ export function AgentsScreen(props: { version: string; sidebar: boolean; status?
       badge={company.attention.badge()}
       showSidebar={props.sidebar}
       sidebar={<Show when={current()}>{(a: () => AgentSummary) => <AgentSidebar agent={a()} now={now()} />}</Show>}
-      hints={[["j/k", "move"], ["enter", "open"], ["w", "wake"], ["p", "pause/resume"], ...(current()?.status === "error" ? [["x", "clear error"] as [string, string]] : []), ["g", "go to"], ["ctrl+p", "commands"], ["?", "help"]]}
+      hints={[["j/k", "move"], ["enter", "open"], ...agentHints(session.client().writes, current()), ["g", "go to"], ["ctrl+p", "commands"], ["?", "help"]]}
       narrowHints={[["j/k", "move"], ["enter", "open"], ["^p", "cmds"]]}
       version={props.version}
     >
@@ -137,7 +134,7 @@ export function AgentsScreen(props: { version: string; sidebar: boolean; status?
   )
 }
 
-function AgentSidebar(props: { agent: AgentSummary; now: number }) {
+export function AgentSidebar(props: { agent: AgentSummary; now: number }) {
   const { theme } = useTheme()
   const company = useCompany()
   const nowOf = useAgentNow()
