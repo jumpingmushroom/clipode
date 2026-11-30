@@ -107,3 +107,25 @@ test("a click on a count opens its list: blocked tasks, pending approvals", asyn
   app.mockInput.pressKey("o")
   expect((await clickOn("approvals pending")).split("\n")[0]).toContain("Inbox · approvals")
 })
+
+test("the unread and inbox counts open Mine and the inbox", async () => {
+  const unread = issues.find((i) => i.id === THREAD_ID)!
+  app = await startApp({
+    route: { name: "dashboard" },
+    before: (s) => {
+      s.set(`/api/companies/${COMPANY_ID}/dashboard`, summary)
+      s.set(`/api/companies/${COMPANY_ID}/inbox/mine`, { userId: "u", issues: [{ ...unread, isUnreadForMe: true, lastActivityAt: minutesAgo(1) }], contextIssues: [], failureRuns: [], failureIssueIds: [] })
+    },
+  })
+  const clickOn = async (label: string) => {
+    const lines = (await app!.frame()).split("\n")
+    const y = lines.findIndex((l) => l.includes(label))
+    await app!.mockMouse.click(lines[y]!.indexOf(label) + 1, y)
+    return app!.frame()
+  }
+  expect(await app.frame()).toContain("1 unread tasks")
+  expect((await clickOn("unread tasks")).split("\n")[0]).toContain("Mine")
+  app.mockInput.pressKey("g")
+  app.mockInput.pressKey("o")
+  expect((await clickOn("in inbox")).split("\n")[0]).toMatch(/Inbox(?! ·)/)
+})

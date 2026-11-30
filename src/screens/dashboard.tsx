@@ -22,7 +22,7 @@ const RECENT_TASKS = 10
 type Row = { kind: "run"; run: RecentRun } | { kind: "task"; task: TaskSummary }
 
 /** Every count opens the list it counts, in reading order; tab selects them, left and right move between them. */
-const CARDS = ["agents", "running", "paused", "errors", "inProgress", "open", "blocked", "spend", "approvals"] as const
+const CARDS = ["agents", "running", "paused", "errors", "inProgress", "open", "blocked", "spend", "approvals", "unread", "inbox"] as const
 type Card = (typeof CARDS)[number]
 const CARD_ROUTES: Record<Card, Route> = {
   agents: { name: "agents" },
@@ -34,6 +34,8 @@ const CARD_ROUTES: Record<Card, Route> = {
   blocked: { name: "tasks", filter: "status:blocked" },
   spend: { name: "costs" },
   approvals: { name: "inbox", kind: "approval" },
+  unread: { name: "tasks", mine: true },
+  inbox: { name: "inbox" },
 }
 
 
@@ -187,6 +189,10 @@ export function DashboardScreen(props: { version: string }) {
             <box flexDirection="column" flexGrow={1} flexBasis={0}>
               <box flexDirection="row">{count("approvals", <>{strong(s().pendingApprovals, true)} approvals pending</>)}</box>
               <text fg={theme().muted}>awaiting board review</text>
+            </box>
+            <box flexDirection="column" flexGrow={1} flexBasis={0}>
+              <box flexDirection="row">{count("unread", <>{strong(company.issues.unreadCount())} unread tasks</>)}</box>
+              <box flexDirection="row">{count("inbox", <>{strong(company.attention.badge() ?? 0)} in inbox</>)}</box>
             </box>
           </box>
         )}
