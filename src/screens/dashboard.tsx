@@ -1,0 +1,207 @@
+// The dashboard (`g o`): the web UI's summary cards, the newest runs by agent, and the tasks touched last.
+import { RGBA, TextAttributes, type ScrollBoxRenderable } from "@opentui/core"
+import { useBindings } from "@opentui/keymap/solid"
+import { createMemo, createSignal, For, onCleanup, onMount, Show, type JSX } from "solid-js"
+import type { DashboardSummary, RecentRun, TaskSummary } from "../api/model.ts"
+import { useCommands } from "../keymap/commands.tsx"
+import { useRoute } from "../route.tsx"
+import { useCompany } from "../store/context.tsx"
+import { LIVE_STATUSES } from "../store/runs.ts"
+import { useTheme } from "../theme/context.tsx"
+import { age, fit } from "../ui/format.ts"
+import { Spinner } from "../ui/spinner.tsx"
+import { Frame, useMainWidth } from "./frame.tsx"
+import { StatusMark } from "./tasks.tsx"
+
+/** Agent rows shown, as on the web dashboard; the rest are counted. */
+const RUN_ROWS = 4
+const RECENT_TASKS = 10
+
+type Row = { kind: "run"; run: RecentRun } | { kind: "task"; task: TaskSummary }
+
+const dollars = (cents: number) => `$${(cents / 100).toFixed(2)}`
+const ago = (iso: string | null, now: number) => (age(iso, now) === "now" ? "just now" : `${age(iso, now)} ago`)
+
+export function DashboardScreen(props: { version: string }) {
+  const { theme } = useTheme()
+  const company = useCompany()
+  const route = useRoute()
+  const [selected, setSelected] = createSignal(0)
+  const [now, setNow] = createSignal(Date.now())
+  let scroll: ScrollBoxRenderable | undefined
+
+  // The summary and runs are read on every visit; the task and agent lists are shared with other screens.
+  onMount(() => {
+    void company.dashboard.refresh()
+    void company.recentRuns.refresh()
+    void company.issues.list.load()
+    void company.agents.list.load()
+    void company.runs.live.load()
+  })
+  const tick = setInterval(() => setNow(Date.now()), 30_000)
+  onCleanup(() => clearInterval(tick))
+
+  const d = () => company.dashboard.data
+  const runs = () => company.recentRuns.data.slice(0, RUN_ROWS)
+  const recent = createMemo(() => [...company.issues.list.data].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, RECENT_TASKS))
+  const rows = createMemo<Row[]>(() => [...runs().map((run): Row => ({ kind: "run", run })), ...recent().map((task): Row => ({ kind: "task", task }))])
+  const current = () => rows()[Math.min(selected(), rows().length - 1)]
+  const liveTasks = createMemo(() => new Set(company.runs.live.data.map((r) => r.issueId).filter(Boolean)))
+  const width = useMainWidth(() => false, 4)
+  const runTitle = () => Math.max(10, width() - 2 - 22 - 9 - 18 - 2)
+  const taskTitle = () => Math.max(10, width() - 2 - 9 - 22 - 9 - 2)
+
+  const move = (delta: number) => {
+    const next = Math.max(0, Math.min(rows().length - 1, selected() + delta))
+    setSelected(next)
+    scroll?.scrollChildIntoView(`dashboard-row-${next}`)
+  }
+  const open = (row = current()) => {
+    if (row?.kind === "run") route.navigate({ name: "run", id: row.run.id })
+    else if (row?.kind === "task") route.navigate({ name: "thread", id: row.task.id })
+  }
+  useBindings(() => ({
+    mode: "base",
+    bindings: [
+      { key: "down,j", cmd: () => move(1) },
+      { key: "up,k", cmd: () => move(-1) },
+      { key: "return", cmd: () => open() },
+    ],
+  }))
+  useCommands(() => [
+    {
+      name: "dashboard.refresh",
+      title: "Refresh",
+      category: "View",
+      keys: "r",
+      run: () => void (company.dashboard.refresh(), company.recentRuns.refresh(), company.issues.list.refresh()),
+    },
+  ])
+
+  const strong = (n: number, warn = false) => <span style={{ fg: warn && n > 0 ? theme().warning : theme().text, attributes: TextAttributes.BOLD }}>{String(n)}</span>
+  const runMark = (r: RecentRun) => {
+    if (LIVE_STATUSES.includes(r.status)) return <Spinner color={theme().accent} />
+    if (r.status === "succeeded") return <text fg={theme().success}>✓</text>
+    if (r.status === "failed" || r.status === "timed_out") return <text fg={theme().error}>✗</text>
+    return <text fg={theme().muted}>×</text>
+  }
+  const rowBox = (at: number, row: Row, children: JSX.Element) => (
+    <box
+      id={`dashboard-row-${at}`}
+      flexDirection="row"
+      paddingLeft={2}
+      backgroundColor={current() === row ? theme().selection : RGBA.fromInts(0, 0, 0, 0)}
+      onMouseDown={() => setSelected(at)}
+      onMouseUp={() => open(row)}
+    >
+      {children}
+    </box>
+  )
+  const header = (title: string, right: string) => (
+    <box flexDirection="row" paddingLeft={2} paddingRight={2} marginTop={1}>
+      <text fg={theme().text} attributes={TextAttributes.BOLD} flexGrow={1}>
+        {title}
+      </text>
+      <text fg={theme().muted}>{right}</text>
+    </box>
+  )
+
+  return (
+    <Frame
+      view="Dashboard"
+      badge={company.attention.badge()}
+      showSidebar={false}
+      hints={[["j/k", "move"], ["enter", "open"], ["r", "refresh"], ["g", "go to"], ["ctrl+p", "commands"], ["?", "help"]]}
+      narrowHints={[["j/k", "move"], ["enter", "open"]]}
+      version={props.version}
+    >
+      <Show
+        when={d()}
+        fallback={
+          <text fg={company.dashboard.status === "error" ? theme().error : theme().muted} paddingLeft={2}>
+            {company.dashboard.status === "error" ? `✗ ${company.dashboard.error}` : "Loading…"}
+          </text>
+        }
+      >
+        {(s: () => DashboardSummary) => (
+          <box flexDirection="row" paddingLeft={2} paddingRight={2} flexShrink={0}>
+            <box flexDirection="column" flexGrow={1} flexBasis={0}>
+              <text fg={theme().muted}>{strong(s().agents.active)} agents enabled</text>
+              <text fg={theme().muted}>{`${s().agents.running} running · ${s().agents.paused} paused`}</text>
+              <text fg={s().agents.error > 0 ? theme().error : theme().muted}>{`${s().agents.error} error${s().agents.error === 1 ? "" : "s"}`}</text>
+            </box>
+            <box flexDirection="column" flexGrow={1} flexBasis={0}>
+              <text fg={theme().muted}>{strong(s().tasks.inProgress)} tasks in progress</text>
+              <text fg={theme().muted}>
+                {`${s().tasks.open} open · `}
+                <span style={{ fg: s().tasks.blocked > 0 ? theme().warning : theme().muted }}>{`${s().tasks.blocked} blocked`}</span>
+              </text>
+            </box>
+            <box flexDirection="column" flexGrow={1} flexBasis={0}>
+              <text fg={theme().muted}>
+                <span style={{ fg: theme().text, attributes: TextAttributes.BOLD }}>{dollars(s().monthSpendCents)}</span> this month
+              </text>
+              <text fg={theme().muted}>
+                {s().monthBudgetCents > 0 ? `of ${dollars(s().monthBudgetCents)} (${Math.round((s().monthSpendCents / s().monthBudgetCents) * 100)}%)` : "no budget"}
+              </text>
+            </box>
+            <box flexDirection="column" flexGrow={1} flexBasis={0}>
+              <text fg={theme().muted}>{strong(s().pendingApprovals, true)} approvals pending</text>
+              <text fg={theme().muted}>awaiting board review</text>
+            </box>
+          </box>
+        )}
+      </Show>
+      <scrollbox ref={(r: ScrollBoxRenderable) => (scroll = r)} flexGrow={1} minHeight={0} scrollbarOptions={{ visible: false }}>
+        {header("Agents", `${company.recentRuns.data.length > RUN_ROWS ? `${company.recentRuns.data.length - RUN_ROWS} more recent runs  ` : ""}g a`)}
+        <Show when={runs().length} fallback={<text fg={theme().muted} paddingLeft={2}>{company.recentRuns.status === "ready" ? "No runs yet" : "Loading…"}</text>}>
+          <For each={runs()}>
+            {(run, i) => {
+              const task = () => company.issues.byId(run.issueId)
+              const live = () => LIVE_STATUSES.includes(run.status)
+              return rowBox(
+                i(),
+                rows()[i()]!,
+                <>
+                  <box width={2} flexShrink={0}>
+                    {runMark(run)}
+                  </box>
+                  <text fg={theme().text} wrapMode="none">
+                    {fit(run.agentName, 22)}
+                    <span style={{ fg: theme().muted }}>{fit(task()?.identifier ?? "", 9)}</span>
+                    {fit(task()?.title ?? (run.issueId ? "" : "no task"), runTitle()) + "  "}
+                    <span style={{ fg: theme().muted }}>{fit(live() ? `started ${ago(run.startedAt ?? run.createdAt, now())}` : `finished ${ago(run.finishedAt, now())}`, 18, "right")}</span>
+                  </text>
+                </>,
+              )
+            }}
+          </For>
+        </Show>
+        {header("Recent tasks", "g t")}
+        <For each={recent()}>
+          {(task, i) => {
+            const at = () => runs().length + i()
+            const assignee = () => company.agents.byId(task.assigneeAgentId)?.name ?? (task.assigneeUserId ? "you" : "—")
+            return rowBox(
+              at(),
+              rows()[at()]!,
+              <>
+                <box width={2} flexShrink={0}>
+                  <Show when={liveTasks().has(task.id)} fallback={<StatusMark status={task.status} />}>
+                    <Spinner color={theme().accent} />
+                  </Show>
+                </box>
+                <text fg={theme().text} wrapMode="none">
+                  <span style={{ fg: theme().muted }}>{fit(task.identifier ?? "", 9)}</span>
+                  {fit(task.title, taskTitle()) + "  "}
+                  {fit(assignee(), 22)}
+                  <span style={{ fg: theme().muted }}>{fit(ago(task.updatedAt, now()), 9, "right")}</span>
+                </text>
+              </>,
+            )
+          }}
+        </For>
+      </scrollbox>
+    </Frame>
+  )
+}

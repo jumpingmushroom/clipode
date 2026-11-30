@@ -55,6 +55,8 @@ export function startLiveSync(
   const refreshDecided = debounce(ifOpened(company.decided))
   const refreshArtifacts = debounce(ifOpened(company.artifacts))
   const refreshCommentary = debounce(ifOpened(company.commentary))
+  const refreshDashboard = debounce(ifOpened(company.dashboard))
+  const refreshRecentRuns = debounce(ifOpened(company.recentRuns))
   const refreshAll = () => {
     refreshInbox()
     refreshTasks()
@@ -65,6 +67,8 @@ export function startLiveSync(
     refreshDecided()
     refreshArtifacts()
     refreshCommentary()
+    refreshDashboard()
+    refreshRecentRuns()
   }
 
   const onEvent = (event: LiveEvent) => {
@@ -78,12 +82,14 @@ export function startLiveSync(
         refreshDecided()
         refreshArtifacts()
         refreshCommentary()
+        refreshDashboard()
         if (entityType?.startsWith("routine")) refreshRoutines()
         if (issueId) company.issues.refreshThread(issueId)
         break
       case "heartbeat.run.queued":
       case "heartbeat.run.status":
         refreshRuns()
+        refreshRecentRuns()
         if (runId) company.runs.refreshTranscript(runId)
         if (issueId) company.issues.refreshThread(issueId)
         break
@@ -136,6 +142,8 @@ export function startLiveSync(
       ifOpened(company.decided)()
       ifOpened(company.artifacts)()
       ifOpened(company.commentary)()
+      ifOpened(company.dashboard)()
+      ifOpened(company.recentRuns)()
     }
   }, 1000)
   tick.unref?.()

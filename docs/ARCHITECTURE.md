@@ -231,6 +231,16 @@ Artifacts (1.20, `g f`), from the same comparison: the web UI's Artifacts page, 
 
 Agent commentary (1.20), from the same comparison: the complaints and suggestions agents file from their runs, which the web UI shows under Commentary. `c` on Activity switches to them and back. The list reads `GET /api/companies/{companyId}/agent-commentary?limit=100` (`items` with `kind`, a 280-character `preview`, `createdAt`, `agent`, `runId` and `task`, plus `total`); `enter` reads one entry's `body` through `GET …/agent-commentary/{id}` once and shows it as Markdown under its row, and `o` opens its task. Probed on 2026-11-25: 0 to 7 entries per company, all suggestions, each with a task and a run.
 
+Dashboard (1.21, `g o`), asked for on 2026-11-30: the user went back to the web UI for its dashboard. The inbox stays home. The mockup agreed in chat has the web UI's four cards as a text row, its agent cards as rows, and its recent tasks; its run-activity chart and recent activity are left to the Activity screen. It uses the full width without a sidebar.
+
+| Part | Route at `2026.1117.0` | Notes |
+| --- | --- | --- |
+| Cards | `GET /api/companies/{companyId}/dashboard` | `agents` (active, running, paused, error), `tasks` (open, inProgress, blocked), `costs.monthSpendCents` and `monthBudgetCents`, `pendingApprovals`; `budgets` and `runActivity` are not used |
+| Agent rows | `GET /api/companies/{companyId}/live-runs?minCount=50&limit=50` | without `minCount` the route sends only runs that are going; with it, the newest runs padded with finished ones, each with `finishedAt`. The first four are shown and the rest counted, as in the web UI |
+| Recent tasks | the task list already loaded | the ten with the latest `updatedAt` |
+
+Both reads are made on every visit, and again on activity and run events once the screen has been opened. A count is coloured when it needs a look: errors red, blocked and approvals pending amber. `enter` opens a run's transcript or a task's thread. Verified against the instance on 2026-11-30.
+
 ## Provenance and licensing
 
 The new repository is MIT licensed, and no pasode source is copied into it. A public repository without a licence gives no reuse rights by default, so pasode is used as a design reference only. This is a working rule and not legal advice.

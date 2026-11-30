@@ -31,6 +31,7 @@ clipode opens on the inbox. The following keys work everywhere:
 | `ctrl+p` | Command palette |
 | `?` or `ctrl+x h` | Every key binding |
 | `g i`, `g t`, `g a` | Go to the inbox, tasks, or agents |
+| `g o` | Go to the dashboard: agents, tasks in progress, open and blocked, this month's spend and approvals pending, the newest runs by agent and the tasks touched last; `enter` opens a run or task |
 | `g m` | Go to Mine: the tasks you are on, unread first (`●`), as in the web UI's Mine inbox. The header counts unread tasks; opening one marks it read |
 | `g f` | Go to artifacts: documents, images and files agents produced, newest first; `enter` opens a document, or a file's task, and `o` the task |
 | `g d` | Go to Decided: answered questions, accepted and rejected confirmations, decisions and approvals, newest first, with who decided and the note; `enter` opens the task |

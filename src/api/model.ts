@@ -316,3 +316,15 @@ export type CommentaryEntry = {
   runId: string
   task: { id: string; identifier: string | null; title: string } | null
 }
+
+/** The web UI's dashboard cards: agents, tasks, this month's spend and approvals waiting. */
+export type DashboardSummary = {
+  agents: { active: number; running: number; paused: number; error: number }
+  tasks: { open: number; inProgress: number; blocked: number }
+  monthSpendCents: number
+  monthBudgetCents: number
+  pendingApprovals: number
+}
+
+/** A run for the dashboard's agent rows: going now, or finished recently. */
+export type RecentRun = LiveRunSummary & { finishedAt: string | null }
