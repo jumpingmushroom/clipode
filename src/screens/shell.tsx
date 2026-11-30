@@ -256,14 +256,14 @@ function Main(props: { version: string; config?: Config; onRestart?: () => void 
           <ActivityScreen version={props.version} sidebar={showSidebar()} />
         </Match>
         <Match when={route.current().name === "agents"}>
-          <AgentsScreen version={props.version} sidebar={showSidebar()} />
+          <AgentsScreen status={(route.current() as { status?: string }).status} version={props.version} sidebar={showSidebar()} />
         </Match>
         {/* Keyed on the route, so opening Tasks with a filter from search rebuilds an open Tasks screen. */}
         <Match when={route.current().name === "tasks" && route.current()} keyed>
           {(r: Route) => <TasksScreen filter={r.name === "tasks" ? r.filter : undefined} projectId={r.name === "tasks" ? r.projectId : undefined} mine={r.name === "tasks" && r.mine} version={props.version} sidebar={showSidebar()} />}
         </Match>
         <Match when={true}>
-          <InboxScreen version={props.version} sidebar={showSidebar()} />
+          <InboxScreen kind={route.current().name === "inbox" ? (route.current() as { kind?: string }).kind : undefined} version={props.version} sidebar={showSidebar()} />
         </Match>
       </Switch>
       <Show when={pending().length > 0}>

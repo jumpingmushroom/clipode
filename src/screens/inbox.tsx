@@ -14,13 +14,14 @@ import { groupByShelf, SHELVES } from "../store/shelves.ts"
 import { useTheme } from "../theme/context.tsx"
 import { Spinner } from "../ui/spinner.tsx"
 import { Frame, useMainWidth } from "./frame.tsx"
-import { columns, InboxRow } from "./inbox-row.tsx"
+import { columns, InboxRow, KIND_LABELS } from "./inbox-row.tsx"
 import { InboxSidebar } from "./inbox-sidebar.tsx"
 import { Slot } from "../plugin/host.tsx"
 
 type Row = { type: "item"; item: InboxItem } | { type: "snoozed"; count: number }
 
-export function InboxScreen(props: { version: string; sidebar: boolean }) {
+/** With a kind (from a dashboard count, "approval"), only items of that kind; esc shows everything again. */
+export function InboxScreen(props: { version: string; sidebar: boolean; kind?: string }) {
   const { theme } = useTheme()
   const company = useCompany()
   const route = useRoute()
@@ -39,7 +40,8 @@ export function InboxScreen(props: { version: string; sidebar: boolean }) {
   const tick = setInterval(() => setNow(Date.now()), 1000)
   onCleanup(() => clearInterval(tick))
 
-  const items = () => attention.items()
+  const kindTitle = () => (props.kind ? (KIND_LABELS[props.kind as InboxItem["kind"]]?.[1].toLowerCase() ?? props.kind) : null)
+  const items = () => attention.items().filter((i) => !props.kind || i.kind === props.kind)
   const shelves = createMemo(() => groupByShelf(items(), new Date(now())))
   // Rows in display order: shelf items, then the Snoozed toggle and, when open, its items.
   const rows = createMemo<Row[]>(() => {
@@ -81,6 +83,7 @@ export function InboxScreen(props: { version: string; sidebar: boolean }) {
       { key: "home", cmd: () => move(-rows().length) },
       { key: "end", cmd: () => move(rows().length) },
       { key: "return", cmd: open },
+      { key: "escape", cmd: () => props.kind && route.reset({ name: "inbox" }) },
     ],
   }))
   const { session } = useStores()
@@ -141,7 +144,7 @@ export function InboxScreen(props: { version: string; sidebar: boolean }) {
 
   return (
     <Frame
-      view="Inbox"
+      view={kindTitle() ? `Inbox · ${kindTitle()}` : "Inbox"}
       badge={attention.badge()}
       showSidebar={props.sidebar}
       sidebar={<InboxSidebar items={items()} now={now()} />}
@@ -183,7 +186,7 @@ export function InboxScreen(props: { version: string; sidebar: boolean }) {
         <Match when={rows().length === 0}>
           <box flexGrow={1} alignItems="center" justifyContent="center" flexDirection="column">
             <text fg={theme().success}>
-              ✓ <span style={{ fg: theme().text }}>Nothing needs you</span>
+              ✓ <span style={{ fg: theme().text }}>{kindTitle() ? `No ${kindTitle()} waiting · esc shows everything` : "Nothing needs you"}</span>
             </text>
             <text fg={theme().muted} marginTop={1}>
               Agents ask here when they need a decision.

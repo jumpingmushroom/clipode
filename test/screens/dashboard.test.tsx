@@ -16,18 +16,20 @@ const run = (id: string, status: string, startedMin: number, finishedMin: number
   id, status, agentId: agent.id, agentName: "Builder", issueId: THREAD_ID, startedAt: minutesAgo(startedMin), finishedAt: finishedMin === null ? null : minutesAgo(finishedMin), createdAt: minutesAgo(startedMin),
 })
 
+const summary = {
+  companyId: COMPANY_ID,
+  agents: { active: 9, running: 1, paused: 0, error: 2 },
+  tasks: { open: 14, inProgress: 3, blocked: 3, done: 40 },
+  costs: { monthSpendCents: 1234, monthBudgetCents: 0, monthUtilizationPercent: 0 },
+  pendingApprovals: 1,
+  budgets: { activeIncidents: 0, pendingApprovals: 0, pausedAgents: 0, pausedProjects: 0 },
+  runActivity: [],
+}
+
 test("g o shows the summary, the newest runs and the tasks touched last; enter opens a run", async () => {
   app = await startApp({
     before: (s) => {
-      s.set(`/api/companies/${COMPANY_ID}/dashboard`, {
-        companyId: COMPANY_ID,
-        agents: { active: 9, running: 1, paused: 0, error: 2 },
-        tasks: { open: 14, inProgress: 3, blocked: 3, done: 40 },
-        costs: { monthSpendCents: 1234, monthBudgetCents: 0, monthUtilizationPercent: 0 },
-        pendingApprovals: 1,
-        budgets: { activeIncidents: 0, pendingApprovals: 0, pausedAgents: 0, pausedProjects: 0 },
-        runActivity: [],
-      })
+      s.set(`/api/companies/${COMPANY_ID}/dashboard`, summary)
       // Only the dashboard asks with minCount; the live-run list everywhere else stays empty.
       s.set(`/api/companies/${COMPANY_ID}/live-runs`, (url: URL) =>
         url.searchParams.get("minCount") ? [run("r1", "running", 1, null), run("r2", "succeeded", 10, 2.5), run("r3", "failed", 50, 40.5), ...Array.from({ length: 6 }, (_, i) => run(`old${i}`, "succeeded", 90, 80))] : [],
@@ -57,4 +59,51 @@ test("g o shows the summary, the newest runs and the tasks touched last; enter o
   app.mockInput.pressEnter()
   await app.frame()
   expect(app.server.requests).toContain("GET /api/heartbeat-runs/r2")
+})
+
+test("tab selects the counts; each opens the list it counts, filtered", async () => {
+  const blocked = issues.filter((i) => i.status === "blocked").length
+  app = await startApp({ route: { name: "dashboard" }, before: (s) => s.set(`/api/companies/${COMPANY_ID}/dashboard`, summary) })
+  await app.frame()
+  const openCount = async (steps: number) => {
+    app!.mockInput.pressTab()
+    for (let i = 0; i < steps; i++) app!.mockInput.pressArrow("right")
+    app!.mockInput.pressEnter()
+    const text = await app!.frame()
+    app!.mockInput.pressKey("g")
+    app!.mockInput.pressKey("o")
+    await app!.frame()
+    return text
+  }
+  expect((await openCount(0)).split("\n")[0]).toMatch(/Agents\s/)
+  let text = await openCount(3)
+  expect(text.split("\n")[0]).toContain("Agents · errors")
+  text = await openCount(6)
+  expect(text).toContain("status:blocked")
+  expect(text).toContain(`${blocked} tasks`)
+  expect((await openCount(7)).split("\n")[0]).toContain("Costs")
+  text = await openCount(8)
+  expect(text.split("\n")[0]).toContain("Inbox · approvals")
+  // esc on a filtered inbox shows everything again.
+  app.mockInput.pressTab()
+  for (let i = 0; i < 8; i++) app.mockInput.pressArrow("right")
+  app.mockInput.pressEnter()
+  await app.frame()
+  app.mockInput.pressEscape()
+  await Bun.sleep(40)
+  expect((await app.frame()).split("\n")[0]).not.toContain("approvals")
+})
+
+test("a click on a count opens its list: blocked tasks, pending approvals", async () => {
+  app = await startApp({ route: { name: "dashboard" }, before: (s) => s.set(`/api/companies/${COMPANY_ID}/dashboard`, summary) })
+  const clickOn = async (label: string) => {
+    const lines = (await app!.frame()).split("\n")
+    const y = lines.findIndex((l) => l.includes(label))
+    await app!.mockMouse.click(lines[y]!.indexOf(label) + 1, y)
+    return app!.frame()
+  }
+  expect(await clickOn("3 blocked")).toContain("status:blocked")
+  app.mockInput.pressKey("g")
+  app.mockInput.pressKey("o")
+  expect((await clickOn("approvals pending")).split("\n")[0]).toContain("Inbox · approvals")
 })

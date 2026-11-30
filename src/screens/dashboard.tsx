@@ -1,10 +1,11 @@
-// The dashboard (`g o`): the web UI's summary cards, the newest runs by agent, and the tasks touched last.
+// The dashboard (`g o`): the web UI's summary cards, the newest runs by agent, and the tasks touched last. Each count
+// opens the list it counts, by click or by tab, left/right and enter.
 import { RGBA, TextAttributes, type ScrollBoxRenderable } from "@opentui/core"
 import { useBindings } from "@opentui/keymap/solid"
 import { createMemo, createSignal, For, onCleanup, onMount, Show, type JSX } from "solid-js"
 import type { DashboardSummary, RecentRun, TaskSummary } from "../api/model.ts"
 import { useCommands } from "../keymap/commands.tsx"
-import { useRoute } from "../route.tsx"
+import { useRoute, type Route } from "../route.tsx"
 import { useCompany } from "../store/context.tsx"
 import { LIVE_STATUSES } from "../store/runs.ts"
 import { useTheme } from "../theme/context.tsx"
@@ -19,6 +20,21 @@ const RECENT_TASKS = 10
 
 type Row = { kind: "run"; run: RecentRun } | { kind: "task"; task: TaskSummary }
 
+/** Every count opens the list it counts, in reading order; tab selects them, left and right move between them. */
+const CARDS = ["agents", "running", "paused", "errors", "inProgress", "open", "blocked", "spend", "approvals"] as const
+type Card = (typeof CARDS)[number]
+const CARD_ROUTES: Record<Card, Route> = {
+  agents: { name: "agents" },
+  running: { name: "agents", status: "running" },
+  paused: { name: "agents", status: "paused" },
+  errors: { name: "agents", status: "error" },
+  inProgress: { name: "tasks", filter: "status:in_progress" },
+  open: { name: "tasks", filter: "status:open" },
+  blocked: { name: "tasks", filter: "status:blocked" },
+  spend: { name: "costs" },
+  approvals: { name: "inbox", kind: "approval" },
+}
+
 const dollars = (cents: number) => `$${(cents / 100).toFixed(2)}`
 const ago = (iso: string | null, now: number) => (age(iso, now) === "now" ? "just now" : `${age(iso, now)} ago`)
 
@@ -27,6 +43,8 @@ export function DashboardScreen(props: { version: string }) {
   const company = useCompany()
   const route = useRoute()
   const [selected, setSelected] = createSignal(0)
+  // The selected count while tab has moved the selection to the counts row; null while it is on the lists.
+  const [card, setCard] = createSignal<number | null>(null)
   const [now, setNow] = createSignal(Date.now())
   let scroll: ScrollBoxRenderable | undefined
 
@@ -52,6 +70,7 @@ export function DashboardScreen(props: { version: string }) {
   const taskTitle = () => Math.max(10, width() - 2 - 9 - 22 - 9 - 2)
 
   const move = (delta: number) => {
+    setCard(null)
     const next = Math.max(0, Math.min(rows().length - 1, selected() + delta))
     setSelected(next)
     scroll?.scrollChildIntoView(`dashboard-row-${next}`)
@@ -65,7 +84,10 @@ export function DashboardScreen(props: { version: string }) {
     bindings: [
       { key: "down,j", cmd: () => move(1) },
       { key: "up,k", cmd: () => move(-1) },
-      { key: "return", cmd: () => open() },
+      { key: "return", cmd: () => (card() === null ? open() : route.navigate(CARD_ROUTES[CARDS[card()!]!])) },
+      { key: "tab", cmd: () => setCard((c) => (c === null ? 0 : null)) },
+      { key: "right,l", cmd: () => card() !== null && setCard((c) => Math.min(CARDS.length - 1, c! + 1)) },
+      { key: "left,h", cmd: () => card() !== null && setCard((c) => Math.max(0, c! - 1)) },
     ],
   }))
   useCommands(() => [
@@ -78,6 +100,18 @@ export function DashboardScreen(props: { version: string }) {
     },
   ])
 
+  /** One count: clickable, and highlighted while tab has selected it. */
+  const count = (name: Card, children: JSX.Element) => (
+    <box
+      flexShrink={0}
+      backgroundColor={card() === CARDS.indexOf(name) ? theme().selection : RGBA.fromInts(0, 0, 0, 0)}
+      onMouseUp={() => route.navigate(CARD_ROUTES[name])}
+    >
+      <text fg={theme().muted} wrapMode="none">
+        {children}
+      </text>
+    </box>
+  )
   const strong = (n: number, warn = false) => <span style={{ fg: warn && n > 0 ? theme().warning : theme().text, attributes: TextAttributes.BOLD }}>{String(n)}</span>
   const runMark = (r: RecentRun) => {
     if (LIVE_STATUSES.includes(r.status)) return <Spinner color={theme().accent} />
@@ -91,7 +125,7 @@ export function DashboardScreen(props: { version: string }) {
       id={`dashboard-row-${at()}`}
       flexDirection="row"
       paddingLeft={2}
-      backgroundColor={Math.min(selected(), rows().length - 1) === at() ? theme().selection : RGBA.fromInts(0, 0, 0, 0)}
+      backgroundColor={card() === null && Math.min(selected(), rows().length - 1) === at() ? theme().selection : RGBA.fromInts(0, 0, 0, 0)}
       onMouseDown={() => setSelected(at())}
       onMouseUp={() => open(rows()[at()])}
     >
@@ -112,7 +146,7 @@ export function DashboardScreen(props: { version: string }) {
       view="Dashboard"
       badge={company.attention.badge()}
       showSidebar={false}
-      hints={[["j/k", "move"], ["enter", "open"], ["r", "refresh"], ["g", "go to"], ["ctrl+p", "commands"], ["?", "help"]]}
+      hints={[["j/k", "move"], ["enter", "open"], ["tab", "counts"], ["r", "refresh"], ["g", "go to"], ["ctrl+p", "commands"], ["?", "help"]]}
       narrowHints={[["j/k", "move"], ["enter", "open"]]}
       version={props.version}
     >
@@ -127,27 +161,34 @@ export function DashboardScreen(props: { version: string }) {
         {(s: () => DashboardSummary) => (
           <box flexDirection="row" paddingLeft={2} paddingRight={2} flexShrink={0}>
             <box flexDirection="column" flexGrow={1} flexBasis={0}>
-              <text fg={theme().muted}>{strong(s().agents.active)} agents enabled</text>
-              <text fg={theme().muted}>{`${s().agents.running} running · ${s().agents.paused} paused`}</text>
-              <text fg={s().agents.error > 0 ? theme().error : theme().muted}>{`${s().agents.error} error${s().agents.error === 1 ? "" : "s"}`}</text>
+              <box flexDirection="row">{count("agents", <>{strong(s().agents.active)} agents enabled</>)}</box>
+              <box flexDirection="row">
+                {count("running", `${s().agents.running} running`)}
+                <text fg={theme().muted}>{" · "}</text>
+                {count("paused", `${s().agents.paused} paused`)}
+              </box>
+              <box flexDirection="row">
+                {count("errors", <span style={{ fg: s().agents.error > 0 ? theme().error : theme().muted }}>{`${s().agents.error} error${s().agents.error === 1 ? "" : "s"}`}</span>)}
+              </box>
             </box>
             <box flexDirection="column" flexGrow={1} flexBasis={0}>
-              <text fg={theme().muted}>{strong(s().tasks.inProgress)} tasks in progress</text>
-              <text fg={theme().muted}>
-                {`${s().tasks.open} open · `}
-                <span style={{ fg: s().tasks.blocked > 0 ? theme().warning : theme().muted }}>{`${s().tasks.blocked} blocked`}</span>
-              </text>
+              <box flexDirection="row">{count("inProgress", <>{strong(s().tasks.inProgress)} tasks in progress</>)}</box>
+              <box flexDirection="row">
+                {count("open", `${s().tasks.open} open`)}
+                <text fg={theme().muted}>{" · "}</text>
+                {count("blocked", <span style={{ fg: s().tasks.blocked > 0 ? theme().warning : theme().muted }}>{`${s().tasks.blocked} blocked`}</span>)}
+              </box>
             </box>
             <box flexDirection="column" flexGrow={1} flexBasis={0}>
-              <text fg={theme().muted}>
-                <span style={{ fg: theme().text, attributes: TextAttributes.BOLD }}>{dollars(s().monthSpendCents)}</span> this month
-              </text>
+              <box flexDirection="row">
+                {count("spend", <><span style={{ fg: theme().text, attributes: TextAttributes.BOLD }}>{dollars(s().monthSpendCents)}</span> this month</>)}
+              </box>
               <text fg={theme().muted}>
                 {s().monthBudgetCents > 0 ? `of ${dollars(s().monthBudgetCents)} (${Math.round((s().monthSpendCents / s().monthBudgetCents) * 100)}%)` : "no budget"}
               </text>
             </box>
             <box flexDirection="column" flexGrow={1} flexBasis={0}>
-              <text fg={theme().muted}>{strong(s().pendingApprovals, true)} approvals pending</text>
+              <box flexDirection="row">{count("approvals", <>{strong(s().pendingApprovals, true)} approvals pending</>)}</box>
               <text fg={theme().muted}>awaiting board review</text>
             </box>
           </box>

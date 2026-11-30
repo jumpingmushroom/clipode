@@ -31,7 +31,7 @@ clipode opens on the inbox. The following keys work everywhere:
 | `ctrl+p` | Command palette |
 | `?` or `ctrl+x h` | Every key binding |
 | `g i`, `g t`, `g a` | Go to the inbox, tasks, or agents |
-| `g o` | Go to the dashboard: agents, tasks in progress, open and blocked, this month's spend and approvals pending, the newest runs by agent and the tasks touched last; `enter` opens a run or task |
+| `g o` | Go to the dashboard: agents, tasks in progress, open and blocked, this month's spend and approvals pending, the newest runs by agent and the tasks touched last; `enter` opens a run or task, and a click on a count (or `tab`, left/right, `enter`) opens what it counts, filtered |
 | `g m` | Go to Mine: the tasks you are on, unread first (`●`), as in the web UI's Mine inbox. The header counts unread tasks; opening one marks it read |
 | `g f` | Go to artifacts: documents, images and files agents produced, newest first; `enter` opens a document, or a file's task, and `o` the task |
 | `g d` | Go to Decided: answered questions, accepted and rejected confirmations, decisions and approvals, newest first, with who decided and the note; `enter` opens the task |
@@ -40,7 +40,7 @@ clipode opens on the inbox. The following keys work everywhere:
 | `g r`, `g h` | Go to routines (schedules, next and last runs; `enter` opens one with its runs, `o` its task) or activity (what happened in the company; `a` shows bookkeeping too, `c` agents' complaints and suggestions, `enter` reads one in full) |
 | `g /` or `ctrl+x /` | Search tasks, comments, documents, agents and projects |
 | `j`, `k`, `enter`, `esc` | Move, open, go back |
-| `/` | Filter the task list |
+| `/` | Filter the task list (`status:open` shows everything not done or cancelled) |
 | `ctrl+s` | Send the answers to an agent's questions (in an opened item, `enter` selects an option) |
 | `c` | Comment on the task on screen; `ctrl+j` adds a line, `ctrl+v` pastes the clipboard's text, or attaches it if it is an image, `ctrl+o` attaches files by path, `enter` sends. On a task assigned to you, the comment hands it back to the agent that gave it to you (shown as "to <agent>"), which wakes it; `ctrl+t` picks another agent or none |
 | `w` | In a task thread, wake the agent now: send comments the server is holding, or run its scheduled monitor check or retry (both shown at the end of the thread) |

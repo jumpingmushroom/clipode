@@ -36,7 +36,11 @@ export function stateColor(state: string, theme: Theme): RGBA {
   return state === "running" ? theme.success : state === "waiting" ? theme.warning : state === "error" ? theme.error : theme.muted
 }
 
-export function AgentsScreen(props: { version: string; sidebar: boolean }) {
+/** What a status filter is called in the title, from the dashboard's counts. */
+const STATUS_TITLES: Record<string, string> = { running: "running", paused: "paused", error: "errors" }
+
+/** With a status, only agents in it (from a dashboard count); esc shows all again. */
+export function AgentsScreen(props: { version: string; sidebar: boolean; status?: string }) {
   const { theme } = useTheme()
   const company = useCompany()
   const route = useRoute()
@@ -54,7 +58,7 @@ export function AgentsScreen(props: { version: string; sidebar: boolean }) {
   const tick = setInterval(() => setNow(Date.now()), 1000)
   onCleanup(() => clearInterval(tick))
 
-  const agents = createMemo(() => company.agents.active())
+  const agents = createMemo(() => company.agents.active().filter((a) => !props.status || a.status === props.status))
   const current = () => agents()[Math.min(selected(), agents().length - 1)]
   useAgentActions(current)
   const move = (delta: number) => {
@@ -70,13 +74,14 @@ export function AgentsScreen(props: { version: string; sidebar: boolean }) {
       { key: "down,j", cmd: () => move(1) },
       { key: "up,k", cmd: () => move(-1) },
       { key: "return", cmd: open },
+      { key: "escape", cmd: () => props.status && route.reset({ name: "agents" }) },
     ],
   }))
   useCommands(() => [{ name: "agents.refresh", title: "Refresh", category: "View", keys: "r", run: () => void company.agents.list.refresh() }])
 
   return (
     <Frame
-      view="Agents"
+      view={props.status ? `Agents · ${STATUS_TITLES[props.status] ?? props.status}` : "Agents"}
       badge={company.attention.badge()}
       showSidebar={props.sidebar}
       sidebar={<Show when={current()}>{(a: () => AgentSummary) => <AgentSidebar agent={a()} now={now()} />}</Show>}

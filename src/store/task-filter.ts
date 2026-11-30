@@ -26,7 +26,8 @@ export function matchesFilter(
   filter: TaskFilter,
   names: { assignee: (t: TaskSummary) => string | undefined; project: (t: TaskSummary) => string | undefined },
 ): boolean {
-  if (filter.status && !startsWord(task.status, filter.status)) return false
+  // "open" is Paperclip's word for anything not done or cancelled, as the dashboard counts it.
+  if (filter.status === "open" ? ["done", "cancelled"].includes(task.status) : filter.status && !startsWord(task.status, filter.status)) return false
   if (filter.priority && !startsWord(task.priority, filter.priority)) return false
   if (filter.assignee && !startsWord(names.assignee(task), filter.assignee)) return false
   if (filter.project && !startsWord(names.project(task), filter.project)) return false

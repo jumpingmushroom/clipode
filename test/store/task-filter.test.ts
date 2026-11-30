@@ -18,3 +18,9 @@ test("filter tokens and free text", () => {
   expect(matchesFilter(task({}), parseFilter("project:sales"), names)).toBe(false)
   expect(matchesFilter(task({}), parseFilter(""), names)).toBe(true)
 })
+
+test("status:open is everything not done or cancelled, as the dashboard counts it", () => {
+  const open = parseFilter("status:open")
+  for (const status of ["backlog", "todo", "in_progress", "in_review", "blocked"]) expect(matchesFilter(task({ status }), open, names)).toBe(true)
+  for (const status of ["done", "cancelled"]) expect(matchesFilter(task({ status }), open, names)).toBe(false)
+})
