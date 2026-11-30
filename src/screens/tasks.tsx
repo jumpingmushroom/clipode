@@ -14,6 +14,7 @@ import { fit, elapsed } from "../ui/format.ts"
 import { useListCursor } from "../ui/list-cursor.ts"
 import { Spinner } from "../ui/spinner.tsx"
 import { Frame, useMainWidth } from "./frame.tsx"
+import { usePin } from "./tabs.tsx"
 import { useTaskActions } from "./task-actions.tsx"
 import { SidebarHeader, SidebarLine } from "./inbox-sidebar.tsx"
 
@@ -103,6 +104,10 @@ export function TasksScreen(props: { version: string; sidebar: boolean; filter?:
   useTaskActions(() => {
     const row = current()
     return row?.type === "task" ? row.task : undefined
+  })
+  usePin(() => {
+    const row = current()
+    return row?.type === "task" ? row.task.id : undefined
   })
 
   const mainWidth = useMainWidth(() => props.sidebar, 2)

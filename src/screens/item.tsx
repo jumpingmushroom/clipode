@@ -14,6 +14,7 @@ import { ago, dateTime, elapsed } from "../ui/format.ts"
 import { Markdown } from "../ui/markdown.tsx"
 import { Spinner } from "../ui/spinner.tsx"
 import { Frame } from "./frame.tsx"
+import { usePin } from "./tabs.tsx"
 import { useTaskRefs } from "./task-refs.tsx"
 import { KIND_LABELS, MARKERS, markerColor } from "./inbox-row.tsx"
 
@@ -26,6 +27,7 @@ export function ItemScreen(props: { id: string; version: string; sidebar: boolea
   const route = useRoute()
   // The full feed, not items(): the item stays on screen while its answer is being sent.
   const item = () => company.attention.feed.data.items.find((i) => i.id === props.id)
+  usePin(() => item()?.issueId)
   const { session } = useStores()
   const toast = useToast()
   const dialogs = createDialogs(useDialog())

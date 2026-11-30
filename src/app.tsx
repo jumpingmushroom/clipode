@@ -27,8 +27,8 @@ export type AppProps = {
   themeName?: string
   onThemeChange?: (name: string | undefined) => void
   route?: Route
-  tabs?: Record<string, string[]>
-  onTabs?: (companyId: string, ids: string[]) => void
+  pins?: Record<string, string[]>
+  onPins?: (companyId: string, ids: string[]) => void
   plugins?: LoadedPlugin[]
   pluginErrors?: PluginError[]
   /** Quits so the launcher can start the updated binary. */
@@ -65,8 +65,8 @@ export function App(props: AppProps) {
       <Shell
         version={props.version}
         config={props.config}
-        tabs={props.tabs}
-        onTabs={props.onTabs}
+        pins={props.pins}
+        onPins={props.onPins}
         plugins={props.plugins}
         pluginErrors={props.pluginErrors}
         onRestart={props.onRestart}
@@ -107,8 +107,8 @@ export async function run(version: string): Promise<boolean> {
         mode={mode}
         themeName={state.get().theme ?? config.theme}
         onThemeChange={(theme) => void state.update({ theme })}
-        tabs={state.get().tabs}
-        onTabs={(companyId, ids) => void state.update({ tabs: { ...state.get().tabs, [companyId]: ids } })}
+        pins={state.get().pins}
+        onPins={(companyId, ids) => void state.update({ pins: { ...state.get().pins, [companyId]: ids }, tabs: undefined })}
         plugins={plugins}
         pluginErrors={pluginErrors}
         onRestart={() => {

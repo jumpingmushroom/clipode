@@ -17,7 +17,7 @@ import { Frame } from "./frame.tsx"
 import { SidebarHeader } from "./inbox-sidebar.tsx"
 import { PRIORITY, priorityColor } from "./tasks.tsx"
 import { STATUS_GLYPHS, statusColor, useTaskRefs } from "./task-refs.tsx"
-import { useTabs } from "./tabs.tsx"
+import { usePin } from "./tabs.tsx"
 import { Slot } from "../plugin/host.tsx"
 import { useTaskActions } from "./task-actions.tsx"
 import { LiveRun } from "./live-run.tsx"
@@ -43,10 +43,8 @@ export function ThreadScreen(props: { id: string; version: string; sidebar: bool
   const [now, setNow] = createSignal(Date.now())
   let scroll: ScrollBoxRenderable | undefined
 
-  const tabs = useTabs()
   const links = useTaskRefs()
   onMount(() => {
-    tabs?.open(props.id)
     // The thread is cached for the session; read it again, since live events reach it only while it is watched.
     void thread.detail.refresh()
     void thread.entries.refresh()
@@ -165,6 +163,7 @@ export function ThreadScreen(props: { id: string; version: string; sidebar: bool
     ))
   }
   const detail = () => thread.detail.data
+  usePin(() => props.id)
   useTaskActions(() => detail() ?? undefined, { description: () => detail()?.description ?? null })
   const agentName = (id: string | null) => company.agents.byId(id)?.name
   const agentRole = (id: string | null) => {

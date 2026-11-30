@@ -396,12 +396,12 @@ In the transcript, `t` expands reasoning, `e` expands tool output beyond 3 lines
 
 ## Screens and navigation
 
-The app opens on the attention inbox and everything else is one or two keys away. The frame is opencode's: a main column, an optional right sidebar, a one-line tab bar for opened tasks, and a footer.
+The app opens on the attention inbox and everything else is one or two keys away. The frame is opencode's: a main column, an optional right sidebar, a one-line tab bar for pinned tasks, and a footer.
 
 ### Frame
 
 - **Header line:** company name, current view, inbox badge count.
-- **Tab bar:** tasks opened in this session, with a marker for live run, needs attention, or error. Hidden when only one is open.
+- **Tab bar:** tasks you pinned, in the order you pinned them, with a marker for live run, needs attention, error, or finished (a muted `✓`). Hidden when nothing is pinned, which is the default. Since 1.23, as decided on 2026-11-30, opening a task no longer adds a tab: the bar is a short watch list you choose, not a history. `leader p` pins or unpins the task on screen, or the selected task or inbox row; pins stay local, so it works in read-only mode. At most nine (one per `leader 1`..`9`); a tenth is refused. A finished task stays pinned until you unpin it, so tabs never move on their own. Titles are dropped when the tabs would not fit. Pins are kept per company in `kv.json` as `pins`; the old `tabs` entry is ignored.
 - **Main column:** the current screen.
 - **Sidebar:** context for the selected or opened item, built from plugin slots. Shown automatically on wide terminals, toggled with a key, hidden below about 100 columns.
 - **Composer row:** the place where the prompt lives in opencode. In phase 1 it shows a single muted line saying the client is read-only, so the layout does not shift when replying arrives in phase 2.
@@ -437,7 +437,7 @@ Defaults follow opencode and pasode, and every binding can be changed in the con
 | `tab` | Switch view inside a screen (inbox: sort by activity or by decide-by) |
 | `/` | Filter or search the current list |
 | `ctrl+b` | Toggle sidebar |
-| `leader 1`..`9`, `leader .` `,`, `leader w` | Jump to, cycle and close tabs (in a binding string, `,` is written `comma`) |
+| `leader p`, `leader 1`..`9`, `leader .` `,`, `leader w` | Pin or unpin a task; jump to, cycle and unpin tabs (in a binding string, `,` is written `comma`) |
 | `leader s` | Settings: instance, user, company, theme, sidebar, config file, sign out |
 | `ctrl+r` | Reconnect the live connection |
 | `leader c` | Switch company |
@@ -547,7 +547,7 @@ Plugins are listed under `plugins` in the config file, as a path or a `[path, op
 | --- | --- |
 | `~/.config/clipode/cli.json` (JSONC) | Instance URL, theme, leader key, keybinds, sidebar behaviour, polling intervals, mouse, plugins, notifications, read-only |
 | `~/.local/state/clipode/auth.json` | Session cookie per instance, mode `0600` |
-| `~/.local/state/clipode/kv.json` | Runtime choices: last company, open tabs, last view, theme picked in the switcher |
+| `~/.local/state/clipode/kv.json` | Runtime choices: last company, pinned tasks, last view, theme picked in the switcher |
 
 Environment variables override the file: `PAPERCLIP_URL`, `PAPERCLIP_API_KEY`, `CLIPODE_CONFIG_DIR`.
 

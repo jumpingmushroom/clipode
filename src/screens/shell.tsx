@@ -48,9 +48,9 @@ import { sidebarFooter } from "../sidebar/footer.tsx"
 export type ShellProps = {
   version: string
   config?: Config
-  /** Open tabs per company, from kv.json. */
-  tabs?: Record<string, string[]>
-  onTabs?: (companyId: string, ids: string[]) => void
+  /** Pinned tasks per company, from kv.json. */
+  pins?: Record<string, string[]>
+  onPins?: (companyId: string, ids: string[]) => void
   plugins?: LoadedPlugin[]
   pluginErrors?: PluginError[]
   onRestart?: () => void
@@ -74,7 +74,7 @@ export function Shell(props: ShellProps) {
       </Match>
       <Match when={session.state.companyId} keyed>
         {/* Keyed on the company, so a switch rebuilds the screens with the new company's stores. */}
-        <TabsProvider initial={props.tabs?.[session.state.companyId!]} onChange={(ids) => props.onTabs?.(session.state.companyId!, ids)}>
+        <TabsProvider initial={props.pins?.[session.state.companyId!]} onChange={(ids) => props.onPins?.(session.state.companyId!, ids)}>
           <PluginHostProvider
             plugins={[{ plugin: sidebarFooter(props.version), options: {}, source: "built-in" }, ...(props.plugins ?? [])]}
             errors={props.pluginErrors}
@@ -159,7 +159,7 @@ function Main(props: { version: string; config?: Config; onRestart?: () => void 
     ...Array.from({ length: 9 }, (_, i): AppCommand => ({ name: `tabs.${i + 1}`, title: `Tab ${i + 1}`, category: "Tabs", keys: `<leader>${i + 1}`, hidden: true, run: () => tabs.jump(i) })),
     { name: "tabs.next", title: "Next tab", category: "Tabs", keys: "<leader>.", run: () => tabs.cycle(1) },
     { name: "tabs.previous", title: "Previous tab", category: "Tabs", keys: "<leader>comma", run: () => tabs.cycle(-1) },
-    { name: "tabs.close", title: "Close tab", category: "Tabs", keys: "<leader>w", run: () => tabs.close() },
+    { name: "tabs.close", title: "Unpin tab", category: "Tabs", keys: "<leader>w", run: () => tabs.close() },
     {
       name: "app.settings",
       title: "Settings",

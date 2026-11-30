@@ -1,4 +1,4 @@
-// ~/.local/state/clipode/kv.json: runtime choices such as the last company, open tabs and the picked theme.
+// ~/.local/state/clipode/kv.json: runtime choices such as the last company, pinned tasks and the picked theme.
 import { chmod, mkdir, readFile, writeFile } from "node:fs/promises"
 import { homedir } from "node:os"
 import { dirname, join } from "node:path"
@@ -9,6 +9,9 @@ export type State = {
   lastEmail?: string
   lastCompany?: Record<string, string>
   theme?: string
+  /** Pinned tasks per company. */
+  pins?: Record<string, string[]>
+  /** Open tabs before pins replaced them; dropped on the next pin change. */
   tabs?: Record<string, string[]>
   /** The agent the last new task was assigned to, per company. */
   lastAssignee?: Record<string, string>

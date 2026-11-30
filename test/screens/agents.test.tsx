@@ -1,7 +1,6 @@
 import { afterEach, expect, test } from "bun:test"
-import { COMPANY_ID, THREAD_ID } from "../fake-server.ts"
+import { COMPANY_ID } from "../fake-server.ts"
 import agents from "../fixtures/company/agents.json"
-import details from "../fixtures/company/issue-details.json"
 import { startApp, type Running } from "../helpers.tsx"
 
 let app: Running | undefined
@@ -24,23 +23,6 @@ test("g a lists the agents with role, adapter and what they do now; enter opens 
   text = await app.frame()
   expect(text).toContain("Agent · ")
   expect(text).toContain("Recent runs")
-})
-
-test("saved tabs come back; opening a thread adds a tab; ctrl+x 1 jumps; ctrl+x w closes", async () => {
-  const other = Object.keys(details).find((id) => id !== THREAD_ID)!
-  app = await startApp({ route: { name: "thread", id: THREAD_ID }, tabs: [other] })
-  let text = await app.frame()
-  const tabRow = text.split("\n")[1]!
-  expect(tabRow.match(/DEMO-\d+/g)?.length).toBe(2)
-  const [first] = tabRow.match(/DEMO-\d+/g)!
-  app.mockInput.pressKey("x", { ctrl: true })
-  app.mockInput.pressKey("1")
-  text = await app.frame()
-  expect(text.split("\n")[0]).toContain(`Task · ${first}`)
-  app.mockInput.pressKey("x", { ctrl: true })
-  app.mockInput.pressKey("w")
-  text = await app.frame()
-  expect(text.split("\n")[1]!.trim()).toBe("")
 })
 
 test("ctrl+x s opens settings with the instance, company and theme", async () => {

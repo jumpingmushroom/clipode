@@ -17,6 +17,7 @@ import { useTheme } from "../theme/context.tsx"
 import { Spinner } from "../ui/spinner.tsx"
 import { Frame, useMainWidth } from "./frame.tsx"
 import { columns, InboxRow, KIND_LABELS } from "./inbox-row.tsx"
+import { usePin } from "./tabs.tsx"
 import { InboxSidebar } from "./inbox-sidebar.tsx"
 import { Slot } from "../plugin/host.tsx"
 
@@ -90,6 +91,7 @@ export function InboxScreen(props: { version: string; sidebar: boolean; kind?: s
     const row = current()
     return row?.type === "item" ? row.item : undefined
   }
+  usePin(() => selectedItem()?.issueId)
   const run = (done: string, action: () => Promise<void>) => toastRun(toast, done, action)
   const dismiss = () => {
     const item = selectedItem()
