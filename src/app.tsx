@@ -5,7 +5,7 @@ import { join } from "node:path"
 import type { ParentProps } from "solid-js"
 import { configDir, loadConfig, type Config } from "./config.ts"
 import { KeysProvider } from "./keymap/provider.tsx"
-import { RouteProvider, type Route } from "./route.tsx"
+import { RouteProvider, type HomePage, type Route } from "./route.tsx"
 import { Shell } from "./screens/shell.tsx"
 import { createStateWriter, loadState } from "./state.ts"
 import { StoresProvider } from "./store/context.tsx"
@@ -27,6 +27,8 @@ export type AppProps = {
   themeName?: string
   onThemeChange?: (name: string | undefined) => void
   route?: Route
+  home?: HomePage
+  onHomeChange?: (page: HomePage) => void
   pins?: Record<string, string[]>
   onPins?: (companyId: string, ids: string[]) => void
   plugins?: LoadedPlugin[]
@@ -43,7 +45,7 @@ export function Providers(props: ParentProps<Omit<AppProps, "version">>) {
     <ThemeProvider name={props.themeName ?? props.config?.theme} mode={props.config?.mode ?? props.mode} themes={props.themes} onChange={props.onThemeChange}>
       <KeysProvider leader={props.config?.leader} keybinds={props.config?.keybinds}>
         <StoresProvider session={props.session}>
-          <RouteProvider initial={props.route}>
+          <RouteProvider initial={props.route} home={props.home} onHomeChange={props.onHomeChange}>
             <ToastProvider>
               <ClipboardProvider read={props.readClipboard}>
                 <DialogProvider>
@@ -107,6 +109,8 @@ export async function run(version: string): Promise<boolean> {
         mode={mode}
         themeName={state.get().theme ?? config.theme}
         onThemeChange={(theme) => void state.update({ theme })}
+        home={state.get().home}
+        onHomeChange={(home) => void state.update({ home })}
         pins={state.get().pins}
         onPins={(companyId, ids) => void state.update({ pins: { ...state.get().pins, [companyId]: ids }, tabs: undefined })}
         plugins={plugins}

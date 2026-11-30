@@ -51,7 +51,7 @@ export function useCompanyDialog() {
         mode="modal"
         onChosen={() => {
           dialog.clear()
-          route.reset({ name: "inbox" })
+          route.reset({ name: route.home() })
         }}
       />
     ))

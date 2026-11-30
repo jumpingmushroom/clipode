@@ -24,7 +24,7 @@ Start `clipode` and enter your instance URL, email, and password. clipode keeps 
 
 ## Use it
 
-clipode opens on the inbox. The following keys work everywhere:
+clipode opens on the dashboard; to start somewhere else, pick a main page in Settings (`ctrl+x s`). The following keys work everywhere:
 
 | Key | Action |
 | --- | --- |

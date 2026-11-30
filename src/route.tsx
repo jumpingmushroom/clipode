@@ -3,9 +3,19 @@ import { createContext, createSignal, useContext, type ParentProps } from "solid
 
 export type Route = { name: "inbox"; kind?: string } | { name: "item"; id: string } | { name: "tasks"; filter?: string; projectId?: string; mine?: boolean } | { name: "projects" } | { name: "costs" } | { name: "thread"; id: string } | { name: "run"; id: string } | { name: "agents"; status?: string } | { name: "routines" } | { name: "activity" } | { name: "decided" } | { name: "dashboard" } | { name: "artifacts" } | { name: "agent"; id: string } | { name: "document"; issueId: string; key: string } | { name: "routine"; id: string }
 
-function init(initial: Route) {
-  const [stack, setStack] = createSignal<Route[]>([initial])
+/** The pages Settings offers as the main page: where clipode starts and where a company switch lands. */
+export const HOME_PAGES = ["dashboard", "inbox", "tasks", "agents", "projects", "routines", "costs", "artifacts", "decided", "activity"] as const
+export type HomePage = (typeof HOME_PAGES)[number]
+
+function init(initial: Route | undefined, startHome: HomePage, onHome?: (page: HomePage) => void) {
+  const [stack, setStack] = createSignal<Route[]>([initial ?? { name: startHome }])
+  const [home, setHome] = createSignal(startHome)
   return {
+    home,
+    setHome(page: HomePage) {
+      setHome(page)
+      onHome?.(page)
+    },
     current: () => stack().at(-1)!,
     navigate(to: Route) {
       setStack((s) => [...s, to])
@@ -23,8 +33,8 @@ function init(initial: Route) {
 export type Router = ReturnType<typeof init>
 const Ctx = createContext<Router>()
 
-export function RouteProvider(props: ParentProps<{ initial?: Route }>) {
-  return <Ctx.Provider value={init(props.initial ?? { name: "inbox" })}>{props.children}</Ctx.Provider>
+export function RouteProvider(props: ParentProps<{ initial?: Route; home?: HomePage; onHomeChange?: (page: HomePage) => void }>) {
+  return <Ctx.Provider value={init(props.initial, props.home ?? "dashboard", props.onHomeChange)}>{props.children}</Ctx.Provider>
 }
 
 export function useRoute(): Router {

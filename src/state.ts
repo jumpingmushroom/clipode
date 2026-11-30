@@ -2,6 +2,7 @@
 import { chmod, mkdir, readFile, writeFile } from "node:fs/promises"
 import { homedir } from "node:os"
 import { dirname, join } from "node:path"
+import type { HomePage } from "./route.tsx"
 
 export type State = {
   /** The instance and email of the last successful sign-in, so the next start can restore its session. */
@@ -9,6 +10,8 @@ export type State = {
   lastEmail?: string
   lastCompany?: Record<string, string>
   theme?: string
+  /** The main page, picked in Settings. */
+  home?: HomePage
   /** Pinned tasks per company. */
   pins?: Record<string, string[]>
   /** Open tabs before pins replaced them; dropped on the next pin change. */

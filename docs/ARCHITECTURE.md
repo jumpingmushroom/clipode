@@ -9,7 +9,7 @@ We are building a standalone terminal client for a self-hosted Paperclip instanc
 Decisions already made:
 
 - **Shape:** a standalone binary in a fresh repository, MIT licensed. It is not an opencode plugin and not a fork of opencode or pasode.
-- **Home screen:** the attention inbox, organised like the Decisions desk in paperclip-android.
+- **Home screen:** the dashboard since 1.25; Settings picks another main page (see the dashboard note under phase 4). The inbox, organised like the Decisions desk in paperclip-android, was home until then.
 - **Phase 1 is read-only.** Actions (answer, approve, comment, wake) come after the read path is solid.
 - **Target instance:** authenticated mode on the LAN, reached over HTTP(S) and WebSocket. No access to the server's database or filesystem.
 - **Audience:** a personal tool first, open-sourced once phase 1 works.
@@ -232,6 +232,8 @@ Artifacts (1.20, `g f`), from the same comparison: the web UI's Artifacts page, 
 Agent commentary (1.20), from the same comparison: the complaints and suggestions agents file from their runs, which the web UI shows under Commentary. `c` on Activity switches to them and back. The list reads `GET /api/companies/{companyId}/agent-commentary?limit=100` (`items` with `kind`, a 280-character `preview`, `createdAt`, `agent`, `runId` and `task`, plus `total`); `enter` reads one entry's `body` through `GET …/agent-commentary/{id}` once and shows it as Markdown under its row, and `o` opens its task. Probed on 2026-11-25: 0 to 7 entries per company, all suggestions, each with a task and a run.
 
 Dashboard (1.21, `g o`), asked for on 2026-11-30: the user went back to the web UI for its dashboard. The inbox stays home. The mockup agreed in chat has the web UI's four cards as a text row, its agent cards as rows, and its recent tasks; its run-activity chart and recent activity are left to the Activity screen. It uses the full width without a sidebar.
+
+Main page (1.25), asked for on 2026-11-30: the dashboard became home, since it shows best whether anything needs the user. Settings › Main page picks another top-level screen (dashboard, inbox, tasks, agents, projects, routines, costs, artifacts, decided, activity). The choice is saved as `home` in `kv.json`, and clipode starts there and lands there after a company switch.
 
 | Part | Route at `2026.1117.0` | Notes |
 | --- | --- | --- |
