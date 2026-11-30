@@ -70,7 +70,9 @@ test("n opens the new task dialog; a description alone creates the task and open
   app.mockInput.pressKey("s", { ctrl: true })
   await Bun.sleep(80)
   expect(create()).toMatchObject({ path: `/api/companies/${COMPANY_ID}/issues` })
-  expect(create()?.body).toEqual({ description: "Write the release notes for 1.2", idempotencyKey: expect.stringMatching(/^[0-9a-f-]{36}$/) })
+  // With no agent picked before, a new task goes to the head of the company.
+  const head = agents.find((a) => a.role === "ceo")!
+  expect(create()?.body).toEqual({ description: "Write the release notes for 1.2", assigneeAgentId: head.id, idempotencyKey: expect.stringMatching(/^[0-9a-f-]{36}$/) })
   text = await app.frame()
   expect(text).toContain("DEMO-99 created")
   expect(text).toContain("Task · ")
@@ -132,6 +134,17 @@ test("every field: project, assignee, model, plan mode and private; the descript
     assigneeAdapterOverrides: { adapterConfig: { model: "claude-haiku-4-5" } },
     idempotencyKey: expect.any(String),
   })
+  // The next new task starts with the agent picked for this one.
+  const picked = (create()!.body as { assigneeAgentId: string }).assigneeAgentId
+  expect(picked).not.toBe(agents.find((a) => a.role === "ceo")!.id)
+  app.mockInput.pressKey("n")
+  await app.frame()
+  await app.mockInput.typeText("And another")
+  app.mockInput.pressKey("s", { ctrl: true })
+  await Bun.sleep(80)
+  const second = app.server.writes.filter((w) => w.method === "POST" && w.path.endsWith("/issues"))
+  expect(second).toHaveLength(2)
+  expect((second[1]!.body as { assigneeAgentId: string }).assigneeAgentId).toBe(picked)
 })
 
 test("an empty dialog is not sent", async () => {

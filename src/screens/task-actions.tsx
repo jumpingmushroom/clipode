@@ -102,12 +102,14 @@ export function useTaskActions(task: () => TaskSummary | undefined, opts: { desc
   const create = () =>
     later(async () => {
       const t = task()
+      await company.agents.list.load()
+      const assignee = company.agents.defaultAssignee(session.lastAssignee(company.companyId))
       dialog.replace(
         () => (
           <TaskDialog
             heading="New task"
             // Like the web UI, a new task starts in the project of the task on screen.
-            initial={{ description: "", title: "", projectId: t?.projectId ?? null, assigneeAgentId: null, model: null, workMode: "standard", private: false, files: [] }}
+            initial={{ description: "", title: "", projectId: t?.projectId ?? null, assigneeAgentId: assignee, model: null, workMode: "standard", private: false, files: [] }}
             onSubmit={async (form) => {
               const created = await company.issues.create({
                 description: form.description.trim() || undefined,
@@ -118,6 +120,7 @@ export function useTaskActions(task: () => TaskSummary | undefined, opts: { desc
                 workMode: form.workMode,
                 private: form.private,
               })
+              if (form.assigneeAgentId) session.rememberAssignee(company.companyId, form.assigneeAgentId)
               // Files go up once the task exists, as in the web UI; the task stays even if some are refused.
               const { failed } = form.files.length ? await company.issues.attach(created.id, form.files) : { failed: [] }
               dialog.clear()

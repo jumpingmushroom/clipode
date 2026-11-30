@@ -19,6 +19,9 @@ export type SessionOptions = {
   /** Last company per instance URL, from kv.json. */
   lastCompany?: Record<string, string>
   onCompany?: (url: string, companyId: string) => void
+  /** The agent the last new task was assigned to, per company, from kv.json. */
+  lastAssignee?: Record<string, string>
+  onAssignee?: (companyId: string, agentId: string) => void
   /** After a successful sign-in, so the URL and email can be remembered for the next start. */
   onSignIn?: (url: string, email: string) => void
   authPath?: string
@@ -42,6 +45,7 @@ export function createSession(opts: SessionOptions = {}) {
     attempt: 0,
   })
   let client = new Client(opts.url || "http://localhost")
+  const lastAssignee = { ...opts.lastAssignee }
 
   async function enter() {
     const session = await getSession(client)
@@ -100,6 +104,11 @@ export function createSession(opts: SessionOptions = {}) {
     expire() {
       void clearCookie(client.baseUrl, opts.authPath)
       set({ status: "signed-out", companyId: null, error: "Your session expired. Sign in again." })
+    },
+    lastAssignee: (companyId: string): string | undefined => lastAssignee[companyId],
+    rememberAssignee(companyId: string, agentId: string) {
+      lastAssignee[companyId] = agentId
+      opts.onAssignee?.(companyId, agentId)
     },
     selectCompany(id: string) {
       set("companyId", id)

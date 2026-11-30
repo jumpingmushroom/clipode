@@ -51,6 +51,14 @@ export function createAgentsStore(session: Session, companyId: string) {
     byId: (id: string | null | undefined) => (id ? list.data.find((a) => a.id === id) : undefined),
     /** The team as screens count it: every agent except terminated ones. */
     active: () => list.data.filter((a) => a.status !== "terminated"),
+    /**
+     * The assignee a new task starts with, as in the web UI: the agent last given one, else the head of the company
+     * (role "ceo", else the agent who reports to nobody). Agents that are gone or waiting for approval are passed over.
+     */
+    defaultAssignee(lastId: string | undefined): string | null {
+      const targets = list.data.filter((a) => a.status !== "terminated" && a.status !== "pending_approval")
+      return (targets.find((a) => a.id === lastId) ?? targets.find((a) => a.role === "ceo") ?? targets.find((a) => !a.reportsTo))?.id ?? null
+    },
   }
 }
 

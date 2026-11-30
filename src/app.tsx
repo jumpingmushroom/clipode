@@ -90,6 +90,8 @@ export async function run(version: string): Promise<boolean> {
     readOnly: config.readOnly,
     lastCompany: state.get().lastCompany,
     onCompany: (url, id) => void state.update({ lastCompany: { ...state.get().lastCompany, [url]: id } }),
+    lastAssignee: state.get().lastAssignee,
+    onAssignee: (companyId, agentId) => void state.update({ lastAssignee: { ...state.get().lastAssignee, [companyId]: agentId } }),
     onSignIn: (url, email) => void state.update({ lastUrl: url, lastEmail: email || undefined }),
   })
   const renderer = await createCliRenderer({ exitOnCtrlC: false, useMouse: config.mouse ?? true, targetFps: 60 })

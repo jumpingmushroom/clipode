@@ -10,6 +10,8 @@ export type State = {
   lastCompany?: Record<string, string>
   theme?: string
   tabs?: Record<string, string[]>
+  /** The agent the last new task was assigned to, per company. */
+  lastAssignee?: Record<string, string>
 }
 
 export function statePath(): string {
