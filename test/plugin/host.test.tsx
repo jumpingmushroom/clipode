@@ -52,7 +52,9 @@ test("plugins get live events, the read-only escape hatch, and slots; one that t
     { plugin: good, options: {}, source: "good" },
     { plugin: bad, options: {}, source: "bad" },
   ] })
+  // The slot comes after the plugin's own request, so wait for it rather than trust the first frame.
   let text = await app.frame()
+  for (let i = 0; i < 20 && !text.includes("from good"); i++) text = await app.frame()
   expect(text).toContain("from good")
   expect(text).toContain("Plugin bad failed: boom")
   expect(Array.isArray(got)).toBe(true)
