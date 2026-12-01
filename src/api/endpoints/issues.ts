@@ -2,7 +2,7 @@
 import type { Issue, IssueComment, Project } from "@paperclipai/shared"
 import { basename } from "node:path"
 import type { Client } from "../client.ts"
-import type { DocumentRevision, DocumentSummary, HeldComments, MineTask, Waiting, ProjectSummary, TaskCost, TaskDetail, TaskDocument, TaskSummary, ThreadEntry, TreeMode, TreePreview } from "../model.ts"
+import type { Attachment, DocumentRevision, DocumentSummary, HeldComments, MineTask, Waiting, ProjectSummary, TaskCost, TaskDetail, TaskDocument, TaskSummary, ThreadEntry, TreeMode, TreePreview } from "../model.ts"
 
 const id = encodeURIComponent
 
@@ -336,4 +336,17 @@ export async function uploadAttachment(client: Client, companyId: string, issueI
   form.append("file", Bun.file(path), basename(path))
   const attachment = await client.post<{ id: string }>(`/api/companies/${id(companyId)}/issues/${id(issueId)}/attachments`, form)
   return attachment.id
+}
+
+type WireAttachment = { id: string; originalFilename: string | null; contentType: string; byteSize: number; createdAt: string; createdByAgentId: string | null }
+
+/** The task's files, newest first as the server sends them. */
+export async function listAttachments(client: Client, issueId: string): Promise<Attachment[]> {
+  const rows = await client.get<WireAttachment[]>(`/api/issues/${id(issueId)}/attachments`)
+  return rows.map((a) => ({ id: a.id, name: a.originalFilename || `attachment-${a.id.slice(0, 8)}`, contentType: a.contentType, size: a.byteSize, createdAt: String(a.createdAt), agentId: a.createdByAgentId }))
+}
+
+/** One attachment's bytes. */
+export function downloadAttachment(client: Client, attachmentId: string) {
+  return client.bytes(`/api/attachments/${id(attachmentId)}/content`)
 }

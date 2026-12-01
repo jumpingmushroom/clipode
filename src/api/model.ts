@@ -331,6 +331,9 @@ export type DecidedEntry = {
 }
 
 /** A file an agent produced: a task's document, or an image, text or other file recorded as a work product. */
+/** A file on a task: uploaded by you or produced by an agent. */
+export type Attachment = { id: string; name: string; contentType: string; size: number; createdAt: string; agentId: string | null }
+
 export type Artifact = {
   id: string
   kind: "document" | "image" | "text" | "video" | "file"
@@ -339,6 +342,8 @@ export type Artifact = {
   contentType: string | null
   /** The document's key, for a document; it opens on the document screen. */
   documentKey: string | null
+  /** The task attachment holding a file artifact, for downloading it. */
+  attachmentId: string | null
   issue: { id: string; identifier: string | null; title: string } | null
   agentId: string | null
   updatedAt: string

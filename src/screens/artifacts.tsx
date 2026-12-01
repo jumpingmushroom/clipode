@@ -1,5 +1,5 @@
 // Artifacts: the documents and files agents produced across the company, newest first. `enter` opens a document, or
-// the task a file belongs to.
+// the task a file belongs to; `D` downloads a file.
 import { RGBA, type ScrollBoxRenderable } from "@opentui/core"
 import { useBindings } from "@opentui/keymap/solid"
 import { createSignal, For, onCleanup, onMount, Show } from "solid-js"
@@ -10,6 +10,8 @@ import { useCompany } from "../store/context.tsx"
 import { useTheme } from "../theme/context.tsx"
 import { age, dateTime, fit } from "../ui/format.ts"
 import { useListCursor } from "../ui/list-cursor.ts"
+import { useToast } from "../ui/toast.tsx"
+import { useDownload } from "./download.ts"
 import { Frame, useMainWidth } from "./frame.tsx"
 import { SidebarHeader, SidebarLine } from "./inbox-sidebar.tsx"
 
@@ -56,7 +58,22 @@ export function ArtifactsScreen(props: { version: string; sidebar: boolean }) {
       { key: "o", cmd: openTask },
     ],
   }))
-  useCommands(() => [{ name: "artifacts.refresh", title: "Refresh", category: "View", keys: "r", run: () => void company.artifacts.refresh() }])
+  const download = useDownload()
+  const toast = useToast()
+  useCommands(() => [
+    { name: "artifacts.refresh", title: "Refresh", category: "View", keys: "r", run: () => void company.artifacts.refresh() },
+    {
+      name: "artifacts.download",
+      title: "Download the file",
+      category: "View",
+      keys: "D",
+      run: () => {
+        const a = current()
+        if (a?.attachmentId) download(a.attachmentId, a.title)
+        else toast.show(a?.documentKey ? "A document opens with enter" : "Nothing to download here", "info", 2000)
+      },
+    },
+  ])
 
   return (
     <Frame
@@ -64,7 +81,7 @@ export function ArtifactsScreen(props: { version: string; sidebar: boolean }) {
       badge={company.attention.badge()}
       showSidebar={props.sidebar}
       sidebar={<Show when={current()}>{(a: () => Artifact) => <ArtifactSidebar artifact={a()} agent={agent(a())} />}</Show>}
-      hints={[["j/k", "move"], ["enter", "open"], ["o", "open task"], ["g", "go to"], ["ctrl+p", "commands"], ["?", "help"]]}
+      hints={[["j/k", "move"], ["enter", "open"], ["o", "open task"], ...(current()?.attachmentId ? [["D", "download"] as [string, string]] : []), ["g", "go to"], ["ctrl+p", "commands"], ["?", "help"]]}
       narrowHints={[["j/k", "move"], ["enter", "open"], ["o", "task"]]}
       version={props.version}
     >

@@ -2,17 +2,18 @@
 import { basename } from "node:path"
 import { createMemo } from "solid-js"
 import { createStore } from "solid-js/store"
-import { applyTree, checkMonitorNow, commentAndAssign, createTask, getDocument, getHeldComments, getRevisions, getTask, getTaskCost, getThread, handBackAgent, listMine, listProjects, listTasks, markRead, postComment, previewTree, retryNow, sendHeldComments, updateTask, uploadAttachment, type NewTask, type TaskPatch } from "../api/endpoints/issues.ts"
+import { applyTree, checkMonitorNow, downloadAttachment, listAttachments, commentAndAssign, createTask, getDocument, getHeldComments, getRevisions, getTask, getTaskCost, getThread, handBackAgent, listMine, listProjects, listTasks, markRead, postComment, previewTree, retryNow, sendHeldComments, updateTask, uploadAttachment, type NewTask, type TaskPatch } from "../api/endpoints/issues.ts"
 import { ApiError } from "../api/client.ts"
-import type { DocumentRevision, HeldComments, MineTask, ProjectSummary, TaskCost, TaskDetail, TaskDocument, TaskSummary, ThreadEntry, TreeMode, TreePreview } from "../api/model.ts"
+import type { Attachment, DocumentRevision, HeldComments, MineTask, ProjectSummary, TaskCost, TaskDetail, TaskDocument, TaskSummary, ThreadEntry, TreeMode, TreePreview } from "../api/model.ts"
+import { downloadsDir, saveFile } from "../downloads.ts"
 import { cached, createResource, type Resource } from "./resource.ts"
 import type { Session } from "./session.ts"
-export type { DocumentSummary, HeldComments, TreeMode, TreePreview, MineTask, Waiting, ProjectSummary, TaskCost, TaskDetail, TaskDocument, TaskSummary, ThreadEntry } from "../api/model.ts"
+export type { Attachment, DocumentSummary, HeldComments, TreeMode, TreePreview, MineTask, Waiting, ProjectSummary, TaskCost, TaskDetail, TaskDocument, TaskSummary, ThreadEntry } from "../api/model.ts"
 export type { NewTask, TaskPatch } from "../api/endpoints/issues.ts"
 
 export const IN_FLIGHT = ["in_progress", "in_review", "blocked"]
 
-export type Thread = { detail: Resource<TaskDetail | null>; entries: Resource<ThreadEntry[]>; cost: Resource<TaskCost | null>; held: Resource<HeldComments | null> }
+export type Thread = { detail: Resource<TaskDetail | null>; entries: Resource<ThreadEntry[]>; cost: Resource<TaskCost | null>; held: Resource<HeldComments | null>; attachments: Resource<Attachment[]> }
 
 /** What a comment did: files the server refused, and the reason the server holds the comment from the agent, if it does. */
 export type CommentResult = { failed: { path: string; reason: string }[]; held: string | null }
@@ -125,6 +126,7 @@ export function createIssuesStore(session: Session, companyId: string) {
       void t.entries.refresh()
       void t.cost.refresh()
       void t.held.refresh()
+      void t.attachments.refresh()
     },
     /** Wakes the agent now for its scheduled monitor check or retry; the thread is read again after. */
     async wakeNow(issueId: string, kind: "monitor" | "retry") {
@@ -148,6 +150,14 @@ export function createIssuesStore(session: Session, companyId: string) {
       await sendHeldComments(session.client(), issueId, held).catch((err) => Promise.reject(notSent(err)))
       this.refreshThread(issueId)
     },
+    /** Downloads an attachment into the downloads folder; returns where it went. */
+    async saveAttachment(attachmentId: string, name: string): Promise<string> {
+      const { bytes } = await downloadAttachment(session.client(), attachmentId).catch((err: unknown) => {
+        session.handleError(err)
+        throw err
+      })
+      return saveFile(downloadsDir(), name, bytes)
+    },
     /** One document of a task, created on first use; the screen reads it again on every visit. */
     document(issueId: string, key: string): Resource<TaskDocument | null> {
       return cached(documents, `${issueId}/${key}`, () => createResource<TaskDocument | null>(() => getDocument(session.client(), issueId, key), null, session.handleError))
@@ -165,6 +175,8 @@ export function createIssuesStore(session: Session, companyId: string) {
           entries: createResource<ThreadEntry[]>(() => getThread(client(), id), [], session.handleError),
           cost: createResource<TaskCost | null>(() => getTaskCost(client(), id), null),
           held: createResource<HeldComments | null>(() => getHeldComments(client(), id), null),
+          // The files are a nicety: without them the thread still shows.
+          attachments: createResource<Attachment[]>(() => listAttachments(client(), id), []),
         })
       }
       return threads[id]!

@@ -103,7 +103,8 @@ export class Client {
     return this.request<T>("DELETE", path)
   }
 
-  async request<T>(method: string, path: string, opts: { query?: Query; body?: unknown } = {}): Promise<T> {
+  /** Checks and sends one request; the caller reads the body. Nothing leaves the instance, and only allowed writes leave at all. */
+  private async send(method: string, path: string, opts: { query?: Query; body?: unknown; accept?: string } = {}): Promise<Response> {
     const verb = method.toUpperCase()
     if (!path.startsWith("/")) throw new ReadOnlyError(verb, path)
     const url = new URL(this.baseUrl + path)
@@ -116,7 +117,7 @@ export class Client {
     for (const [key, value] of Object.entries(opts.query ?? {})) {
       if (value !== undefined) url.searchParams.set(key, String(value))
     }
-    const headers: Record<string, string> = { Accept: "application/json" }
+    const headers: Record<string, string> = { Accept: opts.accept ?? "application/json" }
     const cookie = this.cookieHeader()
     if (cookie) headers.Cookie = cookie
     if (this.token) headers.Authorization = `Bearer ${this.token}`
@@ -140,6 +141,23 @@ export class Client {
       throw new ApiError("network", 0, `cannot reach ${this.origin}: ${(err as Error).message}`)
     }
     this.storeCookies(res)
+    return res
+  }
+
+  /** A file's bytes and type, as a GET; a 401 signs out as for any other read. */
+  async bytes(path: string): Promise<{ bytes: Uint8Array; type: string }> {
+    const res = await this.send("GET", path, { accept: "*/*" })
+    if (res.status === 401) {
+      this.jar.clear()
+      throw new ApiError("unauthorized", 401, "session expired or not signed in")
+    }
+    if (res.status < 200 || res.status >= 300) throw new ApiError("http", res.status, `GET ${path} failed with ${res.status}`)
+    return { bytes: new Uint8Array(await res.arrayBuffer()), type: res.headers.get("content-type") ?? "" }
+  }
+
+  async request<T>(method: string, path: string, opts: { query?: Query; body?: unknown } = {}): Promise<T> {
+    const verb = method.toUpperCase()
+    const res = await this.send(method, path, opts)
 
     const text = await res.text()
     const type = res.headers.get("content-type") ?? ""

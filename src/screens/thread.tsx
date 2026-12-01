@@ -20,6 +20,8 @@ import { STATUS_GLYPHS, statusColor, useTaskRefs } from "./task-refs.tsx"
 import { usePin } from "./tabs.tsx"
 import { Slot } from "../plugin/host.tsx"
 import { useTaskActions } from "./task-actions.tsx"
+import { fileSize, useDownload } from "./download.ts"
+import { useCommands } from "../keymap/commands.tsx"
 import { LiveRun } from "./live-run.tsx"
 import { LIVE_STATUSES } from "../store/runs.ts"
 
@@ -50,6 +52,7 @@ export function ThreadScreen(props: { id: string; version: string; sidebar: bool
     void thread.entries.refresh()
     void thread.cost.refresh()
     void thread.held.refresh()
+    void thread.attachments.refresh()
     void company.issues.list.load()
     void company.agents.list.load()
   })
@@ -121,6 +124,25 @@ export function ThreadScreen(props: { id: string; version: string; sidebar: bool
       />
     ))
   }
+  const download = useDownload()
+  /** Saves an attachment: the only one at once, else the one picked. */
+  const downloadFiles = () =>
+    afterDispatch(() => {
+      const files = thread.attachments.data
+      if (files.length === 1) return download(files[0]!.id, files[0]!.name)
+      if (!files.length) return toast.show("This task has no files", "info", 2000)
+      dialog.replace(() => (
+        <DialogSelect
+          title="Download"
+          options={files.map((f) => ({ title: f.name, value: f.id, footer: `${fileSize(f.size)} · ${dateTime(f.createdAt)}` }))}
+          onSelect={(o) => {
+            dialog.clear()
+            download(o.value, files.find((f) => f.id === o.value)!.name)
+          }}
+        />
+      ))
+    })
+  useCommands(() => [{ name: "task.download", title: "Download an attachment", category: "Task", keys: "D", run: downloadFiles }])
   /** The parent and the sub-tasks, to move around a task tree. */
   const openRelated = () => {
     const parent = company.issues.byId(detail()?.parentId)
@@ -232,11 +254,24 @@ export function ThreadScreen(props: { id: string; version: string; sidebar: bool
                 )}
               </For>
             </Show>
-            <Show when={detail()!.workProducts.length}>
+            <Show when={thread.attachments.data.length}>
+              <text fg={theme().accent} attributes={TextAttributes.BOLD} marginTop={1}>
+                Attachments
+              </text>
+              <For each={thread.attachments.data}>
+                {(f) => (
+                  <text fg={theme().text} wrapMode="none" onMouseUp={() => download(f.id, f.name)}>
+                    <span style={{ fg: theme().muted }}>⎘</span> {f.name}
+                    <span style={{ fg: theme().muted }}>{`  ${fileSize(f.size)} · ${f.contentType} · ${agentName(f.agentId) ?? (f.agentId ? "agent" : "you")} · ${dateTime(f.createdAt)}`}</span>
+                  </text>
+                )}
+              </For>
+            </Show>
+            <Show when={linkedProducts(detail()!.workProducts).length}>
               <text fg={theme().accent} attributes={TextAttributes.BOLD} marginTop={1}>
                 Work products
               </text>
-              <Markdown content={workProducts(detail()!.workProducts)} links={links} />
+              <Markdown content={workProducts(linkedProducts(detail()!.workProducts))} links={links} />
             </Show>
             <Show when={thread.entries.status === "error"}>
               <text fg={theme().error} marginTop={1}>
@@ -382,6 +417,9 @@ function waitingLine(w: Waiting): string {
   }
   return parts.filter(Boolean).join(" · ")
 }
+
+/** Work products other than files, which show under Attachments: a file is an artifact with no link. */
+const linkedProducts = (list: TaskDetail["workProducts"]) => list.filter((w) => w.url || w.type !== "artifact")
 
 /** Work products as a Markdown list, so a pull request's or preview's link can be followed. */
 function workProducts(list: TaskDetail["workProducts"]): string {

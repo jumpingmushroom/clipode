@@ -12,6 +12,7 @@ type WireArtifact = {
   title: string
   previewText: string | null
   contentType: string | null
+  contentPath?: string | null
   issue: { id: string; identifier: string | null; title: string } | null
   createdByAgent: { id: string } | null
   updatedAt: string
@@ -30,6 +31,8 @@ export async function listArtifacts(client: Client, companyId: string): Promise<
     contentType: a.contentType,
     // A document's link ends in "#document-<key>"; the row carries no key of its own.
     documentKey: a.source === "document" ? (a.href?.match(/#document-(.+)$/)?.[1] ?? null) : null,
+    // A file's content path names its attachment: /api/attachments/<id>/content.
+    attachmentId: a.contentPath?.match(/^\/api\/attachments\/([^/]+)\/content$/)?.[1] ?? null,
     issue: a.issue,
     agentId: a.createdByAgent?.id ?? null,
     updatedAt: a.updatedAt,
