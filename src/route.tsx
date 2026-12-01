@@ -1,7 +1,7 @@
 // Where the app is: a screen name and its parameter. `back` returns to the previous route.
 import { createContext, createSignal, useContext, type ParentProps } from "solid-js"
 
-export type Route = { name: "inbox"; kind?: string } | { name: "item"; id: string } | { name: "tasks"; filter?: string; projectId?: string; mine?: boolean } | { name: "projects" } | { name: "costs" } | { name: "thread"; id: string } | { name: "run"; id: string } | { name: "agents"; status?: string } | { name: "routines" } | { name: "activity" } | { name: "decided" } | { name: "dashboard" } | { name: "artifacts" } | { name: "agent"; id: string } | { name: "document"; issueId: string; key: string } | { name: "routine"; id: string }
+export type Route = { name: "inbox"; kind?: string } | { name: "item"; id: string } | { name: "tasks"; filter?: string; projectId?: string; mine?: boolean } | { name: "projects" } | { name: "costs" } | { name: "thread"; id: string } | { name: "run"; id: string } | { name: "agents"; status?: string } | { name: "routines" } | { name: "activity" } | { name: "decided" } | { name: "dashboard" } | { name: "artifacts" } | { name: "agent"; id: string } | { name: "document"; issueId: string; key: string } | { name: "routine"; id: string } | { name: "instructions"; agentId: string }
 
 /** The pages Settings offers as the main page: where clipode starts and where a company switch lands. */
 export const HOME_PAGES = ["dashboard", "inbox", "tasks", "agents", "projects", "routines", "costs", "artifacts", "decided", "activity"] as const

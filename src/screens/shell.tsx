@@ -25,6 +25,7 @@ import { ItemScreen } from "./item.tsx"
 import { SignInScreen } from "./sign-in.tsx"
 import { TasksScreen } from "./tasks.tsx"
 import { ThreadScreen } from "./thread.tsx"
+import { InstructionsScreen } from "./instructions.tsx"
 import { DocumentScreen } from "./document.tsx"
 import { RoutineScreen } from "./routine.tsx"
 import { RunScreen } from "./run.tsx"
@@ -228,6 +229,9 @@ function Main(props: { version: string; config?: Config; onRestart?: () => void 
         </Match>
         <Match when={route.current().name === "document" && route.current()} keyed>
           {(r: Route) => r.name === "document" && <DocumentScreen issueId={r.issueId} docKey={r.key} version={props.version} />}
+        </Match>
+        <Match when={route.current().name === "instructions" && route.current()} keyed>
+          {(r: Route) => r.name === "instructions" && <InstructionsScreen agentId={r.agentId} version={props.version} />}
         </Match>
         <Match when={param("run")} keyed>
           {(id: string) => <RunScreen id={id} version={props.version} sidebar={showSidebar()} />}

@@ -596,6 +596,21 @@ The build order puts the riskiest unknowns first: talking to the real instance, 
 - `install.sh` downloads the right binary and verifies its checksum. `clipode update` and an in-app command do the same and restart.
 - Built as of step 10: `script/build.ts` compiles with OpenTUI's Solid transform plugin and installs every platform's native OpenTUI package first, because the core package's loader names all of them. A binary is about 135 MB, of which the Bun runtime is 107 MB; gzipped, about 59 MB. The workflow builds each target on a runner of that platform (`ubuntu-latest`, `ubuntu-24.04-arm`, `macos-15-intel`, `macos-latest`). Releases are expected at `github.com/jumpingmushroom/clipode`; the address is set in `src/update.ts` and `install.sh`.
 
+Agent detail and org chart (1.32), asked for on 2026-12-01 after a survey of the API reference. The Agent screen gains a Profile block between its status line and Recent runs, read on every visit and on `r` from four routes at once:
+
+| Part | Route at `2026.1117.0` | Notes |
+| --- | --- | --- |
+| Settings | `GET /api/agents/{id}` | `capabilities` (shown as a line of text), `runtimeConfig.heartbeat` (enabled, `intervalSec`, `wakeOnDemand`, `maxConcurrentRuns`), `runtimeConfig.aiConnection` (`provider`, `method`), `budgetMonthlyCents` and `spentMonthlyCents`. Required; the other three are each left out when they fail |
+| Lifetime usage | `GET /api/agents/{id}/runtime-state` | `totalInputTokens`, `totalOutputTokens`, `totalCachedInputTokens`, `totalCostCents`, `lastError`. Despite the docs, it carries no provider usage limits, so it does not fill the quota gap on Costs |
+| Skills | `GET /api/agents/{id}/skills` | `entries` with `desired: true` are listed by `runtimeName` |
+| Instruction files | `GET /api/agents/{id}/instructions-bundle` | `files` (non-binary), the entry file first |
+
+Reports to and direct reports come from the agents list. Probed on 2026-12-01: every agent is `claude_local` with the heartbeat off and waking on demand, on an Anthropic subscription, with no budget; 4 of 12 skills desired; 7 instruction files (AGENTS.md, memory and notes). The block takes about ten lines, so it is shown only when the terminal is at least 30 rows tall.
+
+- `i` on the Agent screen opens Instructions: one file as Markdown (a non-Markdown file as a code block), read with `GET /api/agents/{id}/instructions-bundle/file?path=…` on every visit, AGENTS.md first. `f` picks another file; `j/k`, space, page keys and `G` scroll; `r` reads it again. Editing stays in the web UI.
+- `o` on Agents switches between the list and the reporting tree ("Agents · org"), built from each agent's `reportsTo` rather than `GET /api/companies/{id}/org`, which says nothing the list does not. An agent whose manager is filtered out or terminated is a root. The choice lasts for the session.
+- Left out: configuration revisions and rollback, the instruction-file history, and the managed-profile and login routes.
+
 ## Risks and open questions
 
 | Risk | Effect | Mitigation |

@@ -1,8 +1,9 @@
-// One agent: what it is doing now and its recent runs; enter opens a run's transcript.
+// One agent: what it is doing now, its profile and its recent runs; enter opens a run's transcript, i its instructions.
 import { RGBA, TextAttributes, type ScrollBoxRenderable } from "@opentui/core"
 import { useBindings } from "@opentui/keymap/solid"
+import { useTerminalDimensions } from "@opentui/solid"
 import { createSignal, For, onCleanup, onMount, Show } from "solid-js"
-import type { AgentSummary } from "../store/agents.ts"
+import type { AgentProfile, AgentSummary } from "../store/agents.ts"
 import { useRoute } from "../route.tsx"
 import { useCompany, useStores } from "../store/context.tsx"
 import { LIVE_STATUSES } from "../store/runs.ts"
@@ -14,6 +15,8 @@ import { AgentSidebar, useAgentNow, stateColor } from "./agents.tsx"
 import { Frame } from "./frame.tsx"
 import { runDuration } from "./thread.tsx"
 import { agentHints, useAgentActions } from "./agent-actions.tsx"
+import { ProfileBlock } from "./agent-profile.tsx"
+import { useCommands } from "../keymap/commands.tsx"
 
 export function AgentScreen(props: { id: string; version: string; sidebar: boolean }) {
   const { theme } = useTheme()
@@ -22,6 +25,10 @@ export function AgentScreen(props: { id: string; version: string; sidebar: boole
   const route = useRoute()
   const nowOf = useAgentNow()
   const runs = company.agents.runs(props.id)
+  const profile = company.agents.profile(props.id)
+  const dimensions = useTerminalDimensions()
+  // The profile takes about ten lines; a short terminal keeps them for the runs.
+  const tall = () => dimensions().height >= 30
   const { setSelected, index, move } = useListCursor(() => runs.data.length, (i) => `run-row-${i}`, () => scroll)
   const [now, setNow] = createSignal(Date.now())
   onMount(() => {
@@ -29,6 +36,7 @@ export function AgentScreen(props: { id: string; version: string; sidebar: boole
     void company.issues.list.load()
     // Cached for the session, and no live event updates it, so read it again on every visit.
     void runs.refresh()
+    void profile.refresh()
   })
   const tick = setInterval(() => setNow(Date.now()), 1000)
   onCleanup(() => clearInterval(tick))
@@ -40,6 +48,7 @@ export function AgentScreen(props: { id: string; version: string; sidebar: boole
     const run = runs.data[index()]
     if (run) route.navigate({ name: "run", id: run.id })
   }
+  useCommands(() => [{ name: "agent.instructions", title: "Read agent instructions", category: "Agent", keys: "i", run: () => route.navigate({ name: "instructions", agentId: props.id }) }])
   useBindings(() => ({
     mode: "base",
     bindings: [
@@ -47,7 +56,7 @@ export function AgentScreen(props: { id: string; version: string; sidebar: boole
       { key: "down,j", cmd: () => move(1) },
       { key: "up,k", cmd: () => move(-1) },
       { key: "return", cmd: open },
-      { key: "r", cmd: () => void runs.refresh() },
+      { key: "r", cmd: () => void (runs.refresh(), profile.refresh()) },
     ],
   }))
 
@@ -57,7 +66,7 @@ export function AgentScreen(props: { id: string; version: string; sidebar: boole
       badge={company.attention.badge()}
       showSidebar={props.sidebar}
       sidebar={<Show when={agent()}>{(a: () => AgentSummary) => <AgentSidebar agent={a()} now={now()} />}</Show>}
-      hints={[["esc", "back"], ["j/k", "move"], ["enter", "open run"], ...agentHints(session.client().writes, agent()), ["ctrl+p", "commands"]]}
+      hints={[["esc", "back"], ["j/k", "move"], ["enter", "open run"], ["i", "instructions"], ...agentHints(session.client().writes, agent()), ["ctrl+p", "commands"]]}
       narrowHints={[["esc", "back"], ["enter", "open run"]]}
       version={props.version}
     >
@@ -74,6 +83,14 @@ export function AgentScreen(props: { id: string; version: string; sidebar: boole
                 <span style={{ fg: stateColor(state().state, theme()) }}>●</span> {state().line}
                 {state().detail ? `  ${state().detail}` : ""}
               </text>
+              <Show when={tall()}>
+                <text fg={theme().text} attributes={TextAttributes.BOLD} marginTop={1}>
+                  Profile
+                </text>
+                <Show when={profile.data} fallback={<text fg={theme().muted}>{profile.status === "error" ? `✗ ${profile.error}` : "loading"}</text>}>
+                  {(p: () => AgentProfile) => <ProfileBlock profile={p()} agent={agent()!} team={company.agents.list.data} />}
+                </Show>
+              </Show>
               <text fg={theme().text} attributes={TextAttributes.BOLD} marginTop={1}>
                 Recent runs
               </text>

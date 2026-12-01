@@ -1,4 +1,4 @@
-// The team: status, role, model and what each agent is doing now. The sidebar shows the selected agent.
+// The team: status, role, model and what each agent is doing now, as a list or (o) a reporting tree. The sidebar shows the selected agent.
 import { RGBA, TextAttributes, type ScrollBoxRenderable } from "@opentui/core"
 import { useBindings } from "@opentui/keymap/solid"
 import { createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js"
@@ -14,6 +14,7 @@ import { Spinner } from "../ui/spinner.tsx"
 import { Frame } from "./frame.tsx"
 import { SidebarHeader, SidebarLine } from "./inbox-sidebar.tsx"
 import { agentHints, useAgentActions } from "./agent-actions.tsx"
+import { orgTree } from "./org-tree.ts"
 
 /** What an agent is doing now, from live runs and the inbox. */
 export function useAgentNow() {
@@ -40,6 +41,9 @@ export function stateColor(state: string, theme: Theme): RGBA {
 /** What a status filter is called in the title, from the dashboard's counts. */
 const STATUS_TITLES: Record<string, string> = { running: "running", paused: "paused", error: "errors" }
 
+// List or tree; kept for the session, so coming back to Agents shows the same view.
+const [treeView, setTreeView] = createSignal(false)
+
 /** With a status, only agents in it (from a dashboard count); esc shows all again. */
 export function AgentsScreen(props: { version: string; sidebar: boolean; status?: string }) {
   const { session } = useStores()
@@ -60,7 +64,11 @@ export function AgentsScreen(props: { version: string; sidebar: boolean; status?
   const tick = setInterval(() => setNow(Date.now()), 1000)
   onCleanup(() => clearInterval(tick))
 
-  const agents = createMemo(() => company.agents.active().filter((a) => !props.status || a.status === props.status))
+  const filtered = createMemo(() => company.agents.active().filter((a) => !props.status || a.status === props.status))
+  const rows = createMemo(() => (treeView() ? orgTree(filtered()) : filtered().map((agent) => ({ agent, prefix: "" }))))
+  const agents = createMemo(() => rows().map((r) => r.agent))
+  // In the tree the name column widens by the deepest branch, so the other columns stay aligned.
+  const nameWidth = () => 10 + Math.max(0, ...rows().map((r) => r.prefix.length))
   const current = () => agents()[index()]
   useAgentActions(current)
   const open = () => current() && route.navigate({ name: "agent", id: current()!.id })
@@ -74,15 +82,18 @@ export function AgentsScreen(props: { version: string; sidebar: boolean; status?
       { key: "escape", cmd: () => props.status && route.reset({ name: "agents" }) },
     ],
   }))
-  useCommands(() => [{ name: "agents.refresh", title: "Refresh", category: "View", keys: "r", run: () => void company.agents.list.refresh() }])
+  useCommands(() => [
+    { name: "agents.refresh", title: "Refresh", category: "View", keys: "r", run: () => void company.agents.list.refresh() },
+    { name: "agents.org", title: "Org chart: list or reporting tree", category: "View", keys: "o", run: () => setTreeView((t) => !t) },
+  ])
 
   return (
     <Frame
-      view={props.status ? `Agents · ${STATUS_TITLES[props.status] ?? props.status}` : "Agents"}
+      view={[props.status ? `Agents · ${STATUS_TITLES[props.status] ?? props.status}` : "Agents", treeView() && "org"].filter(Boolean).join(" · ")}
       badge={company.attention.badge()}
       showSidebar={props.sidebar}
       sidebar={<Show when={current()}>{(a: () => AgentSummary) => <AgentSidebar agent={a()} now={now()} />}</Show>}
-      hints={[["j/k", "move"], ["enter", "open"], ...agentHints(session.client().writes, current()), ["g", "go to"], ["ctrl+p", "commands"], ["?", "help"]]}
+      hints={[["j/k", "move"], ["enter", "open"], ["o", treeView() ? "list" : "org chart"], ...agentHints(session.client().writes, current()), ["g", "go to"], ["ctrl+p", "commands"], ["?", "help"]]}
       narrowHints={[["j/k", "move"], ["enter", "open"], ["^p", "cmds"]]}
       version={props.version}
     >
@@ -91,11 +102,11 @@ export function AgentsScreen(props: { version: string; sidebar: boolean; status?
         <span style={{ fg: theme().muted }}>{`  ${agents().length}`}</span>
       </text>
       <text fg={theme().muted} paddingLeft={4} marginTop={1} wrapMode="none" flexShrink={0}>
-        {fit("Name", 10) + fit("Role", 20) + fit("Model", 22) + "Now"}
+        {fit("Name", nameWidth()) + fit("Role", 20) + fit("Model", 22) + "Now"}
       </text>
       <scrollbox ref={(r: ScrollBoxRenderable) => (scroll = r)} flexGrow={1} minHeight={0} scrollbarOptions={{ visible: false }}>
-        <For each={agents()}>
-          {(agent, i) => {
+        <For each={rows()}>
+          {({ agent, prefix }, i) => {
             const state = () => nowOf(agent, now())
             return (
               <box
@@ -114,14 +125,15 @@ export function AgentsScreen(props: { version: string; sidebar: boolean; status?
                     </Show>
                   </box>
                   <text fg={theme().text} wrapMode="none">
-                    {fit(agent.name, 10)}
+                    <span style={{ fg: theme().muted }}>{prefix}</span>
+                    {fit(agent.name, nameWidth() - prefix.length)}
                     {fit(agent.title ?? agent.role, 20)}
                     <span style={{ fg: theme().muted }}>{fit(agent.model ?? agent.adapterType, 22)}</span>
                     {state().line}
                   </text>
                 </box>
                 <Show when={state().detail}>
-                  <text fg={theme().muted} paddingLeft={54} wrapMode="none">
+                  <text fg={theme().muted} paddingLeft={44 + nameWidth()} wrapMode="none">
                     {state().detail}
                   </text>
                 </Show>

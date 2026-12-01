@@ -116,6 +116,25 @@ export type AgentSummary = {
   reportsTo: string | null
 }
 
+/** One agent's settings, lifetime usage, skills and instruction files, for its screen. */
+export type AgentProfile = {
+  capabilities: string | null
+  heartbeat: { enabled: boolean; intervalSec: number | null; wakeOnDemand: boolean; maxRuns: number | null } | null
+  /** Provider and billing method, as "anthropic subscription". */
+  ai: string | null
+  budgetCents: number
+  spentCents: number
+  /** Tokens and cost over the agent's life, from its runtime state. */
+  usage: { input: number; output: number; cached: number; costCents: number } | null
+  lastError: string | null
+  /** The skills the agent is set to use. */
+  skills: string[]
+  /** Instruction file paths, the entry file (AGENTS.md) first. */
+  files: string[]
+}
+
+export type InstructionFile = { path: string; content: string; markdown: boolean }
+
 export type LiveRunSummary = {
   id: string
   agentId: string

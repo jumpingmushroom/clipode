@@ -1,17 +1,20 @@
 // The company's agents, loaded once per session and looked up by id.
 import { getOwner, onCleanup } from "solid-js"
 import { clearAgentError, listAgents, listModels, pauseAgent, resumeAgent, wakeAgent, type ModelOption } from "../api/endpoints/agents.ts"
+import { getAgentProfile, getInstructionFile } from "../api/endpoints/agent-profile.ts"
 import { listRuns } from "../api/endpoints/runs.ts"
-import type { AgentSummary, RunDetail } from "../api/model.ts"
+import type { AgentProfile, AgentSummary, InstructionFile, RunDetail } from "../api/model.ts"
 import { cached, createResource, type Resource } from "./resource.ts"
 import type { Session } from "./session.ts"
-export type { AgentSummary } from "../api/model.ts"
+export type { AgentProfile, AgentSummary } from "../api/model.ts"
 export type { ModelOption } from "../api/endpoints/agents.ts"
 
 export function createAgentsStore(session: Session, companyId: string) {
   const list = createResource<AgentSummary[]>(() => listAgents(session.client(), companyId), [], session.handleError)
   const runs = new Map<string, Resource<RunDetail[]>>()
   const models = new Map<string, Resource<ModelOption[]>>()
+  const profiles = new Map<string, Resource<AgentProfile | null>>()
+  const files = new Map<string, Resource<InstructionFile | null>>()
   const notSent = (err: unknown) => session.notSent(err)
   let resumeTimer: ReturnType<typeof setTimeout> | undefined
   // Stores are rebuilt on a company switch; the old one must not keep fetching.
@@ -48,6 +51,14 @@ export function createAgentsStore(session: Session, companyId: string) {
     /** Recent runs of one agent, newest first. */
     runs(agentId: string): Resource<RunDetail[]> {
       return cached(runs, agentId, () => createResource<RunDetail[]>(() => listRuns(session.client(), companyId, agentId), [], session.handleError))
+    },
+    /** Settings, usage, skills and instruction files of one agent. */
+    profile(agentId: string): Resource<AgentProfile | null> {
+      return cached(profiles, agentId, () => createResource<AgentProfile | null>(() => getAgentProfile(session.client(), agentId), null, session.handleError))
+    },
+    /** One instruction file of an agent. */
+    instructionFile(agentId: string, path: string): Resource<InstructionFile | null> {
+      return cached(files, `${agentId}\n${path}`, () => createResource<InstructionFile | null>(() => getInstructionFile(session.client(), agentId, path), null, session.handleError))
     },
     byId: (id: string | null | undefined) => (id ? list.data.find((a) => a.id === id) : undefined),
     /** The team as screens count it: every agent except terminated ones. */
