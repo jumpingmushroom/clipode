@@ -1,6 +1,6 @@
 // The company's agents, loaded once per session and looked up by id.
 import { getOwner, onCleanup } from "solid-js"
-import { clearAgentError, listAgents, listModels, pauseAgent, resumeAgent, wakeAgent, type ModelOption } from "../api/endpoints/agents.ts"
+import { clearAgentError, listAgents, listModels, pauseAgent, resetAgentSession, resumeAgent, setAgentBudget, terminateAgent, wakeAgent, type ModelOption } from "../api/endpoints/agents.ts"
 import { getAgentProfile, getInstructionFile } from "../api/endpoints/agent-profile.ts"
 import { listRuns } from "../api/endpoints/runs.ts"
 import type { AgentProfile, AgentSummary, InstructionFile, RunDetail } from "../api/model.ts"
@@ -36,6 +36,19 @@ export function createAgentsStore(session: Session, companyId: string) {
     async clearError(agentId: string) {
       await clearAgentError(session.client(), agentId).catch((err) => Promise.reject(notSent(err)))
       void list.refresh()
+    },
+    async terminate(agentId: string) {
+      await terminateAgent(session.client(), agentId).catch((err) => Promise.reject(notSent(err)))
+      void list.refresh()
+    },
+    async resetSession(agentId: string) {
+      await resetAgentSession(session.client(), agentId).catch((err) => Promise.reject(notSent(err)))
+      void profiles.get(agentId)?.refresh()
+    },
+    async setBudget(agentId: string, cents: number) {
+      await setAgentBudget(session.client(), agentId, cents).catch((err) => Promise.reject(notSent(err)))
+      void list.refresh()
+      void profiles.get(agentId)?.refresh()
     },
     /** Wakes an agent, retrying once after a network error with the same idempotency key. */
     async wake(agentId: string, reason?: string) {

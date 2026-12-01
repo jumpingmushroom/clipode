@@ -114,6 +114,8 @@ export type AgentSummary = {
   /** The configured model, when the adapter config names one. */
   model: string | null
   reportsTo: string | null
+  /** The monthly budget in cents; 0 is none. */
+  budgetCents: number
 }
 
 /** One agent's settings, lifetime usage, skills and instruction files, for its screen. */

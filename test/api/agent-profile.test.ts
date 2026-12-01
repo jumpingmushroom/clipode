@@ -17,9 +17,9 @@ test("a profile loads without the optional parts, and its lines say what is set"
   const p = await getAgentProfile(new Client(`http://localhost:${server.port}`, "", "key"), "a1")
   expect(p).toMatchObject({ usage: null, skills: [], files: [], ai: null })
   const team = [
-    { id: "a1", name: "Ada", role: "engineer", title: null, status: "idle", adapterType: "x", model: null, reportsTo: "b1" },
-    { id: "b1", name: "Boss", role: "ceo", title: null, status: "idle", adapterType: "x", model: null, reportsTo: null },
-    { id: "c1", name: "Cy", role: "qa", title: null, status: "idle", adapterType: "x", model: null, reportsTo: "a1" },
+    { id: "a1", name: "Ada", role: "engineer", title: null, status: "idle", adapterType: "x", model: null, reportsTo: "b1", budgetCents: 0 },
+    { id: "b1", name: "Boss", role: "ceo", title: null, status: "idle", adapterType: "x", model: null, reportsTo: null, budgetCents: 0 },
+    { id: "c1", name: "Cy", role: "qa", title: null, status: "idle", adapterType: "x", model: null, reportsTo: "a1", budgetCents: 0 },
   ]
   expect(Object.fromEntries(profileLines(p, team[0]!, team))).toEqual({
     "Reports to": "Boss",
@@ -30,4 +30,12 @@ test("a profile loads without the optional parts, and its lines say what is set"
     Skills: "none",
     Instructions: "none",
   })
+})
+
+test("a budget is typed in dollars, with or without a sign and cents", async () => {
+  const { toCents } = await import("../../src/screens/agent-actions.tsx")
+  expect(toCents("25")).toBe(2500)
+  expect(toCents(" $25.5 ")).toBe(2550)
+  expect(toCents("0")).toBe(0)
+  for (const bad of ["", "-5", "25.555", "lots", "1e3"]) expect(toCents(bad)).toBeNull()
 })

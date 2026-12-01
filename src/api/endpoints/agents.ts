@@ -13,6 +13,7 @@ export async function listAgents(client: Client, companyId: string): Promise<Age
     adapterType: a.adapterType,
     model: typeof a.adapterConfig?.model === "string" ? a.adapterConfig.model : null,
     reportsTo: a.reportsTo,
+    budgetCents: a.budgetMonthlyCents ?? 0,
   }))
 }
 
@@ -44,3 +45,12 @@ export function retryRun(client: Client, agentId: string, failedRunId: string, i
 
 /** Returns an agent in error status to idle. Any other status answers 409. */
 export const clearAgentError = (client: Client, agentId: string) => client.post(agentPath(agentId, "clear-error"), {})
+
+/** Ends an agent for good: its runs and queued wakes stop, and so do those of agents reporting to it. */
+export const terminateAgent = (client: Client, agentId: string) => client.post(agentPath(agentId, "terminate"), {})
+
+/** Drops the agent's saved session, so its next run starts with an empty context. */
+export const resetAgentSession = (client: Client, agentId: string) => client.post(agentPath(agentId, "runtime-state/reset-session"), {})
+
+/** Sets the agent's monthly budget in cents; 0 removes it. */
+export const setAgentBudget = (client: Client, agentId: string, cents: number) => client.request("PATCH", agentPath(agentId, "budgets"), { body: { budgetMonthlyCents: cents } })

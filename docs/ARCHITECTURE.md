@@ -640,6 +640,16 @@ Document comments (1.35), asked for on 2026-12-01: the comment threads the web U
 
 Starting a thread is left to the web UI: it needs the passage's exact text and character offsets, chosen with a mouse. Probed on 2026-12-01: no company had a single thread; verified in the scratch company by creating a test document with one thread on CLI-17, then replying to it and resolving it through these routes. `esc` in the comments view returns to the document.
 
+Agent controls (1.36), asked for on 2026-12-01. Three more keys on Agents (the selected agent) and the Agent screen, beside `w`, `p` and `x`:
+
+| Key | Route at `2026.1117.0` | Notes |
+| --- | --- | --- |
+| `b` budget | `PATCH /api/agents/{id}/budgets`, `{ budgetMonthlyCents }` | Asked in dollars ("25", "$25.50"); 0 removes it. The server writes the agent's calendar-month budget policy, as the web UI's budget page does through `/budgets/policies`. The current budget comes from the agents list (`budgetMonthlyCents`) |
+| `s` reset session | `POST /api/agents/{id}/runtime-state/reset-session`, `{}` | Drops the agent's saved session so its next run starts with an empty context; confirmed first |
+| `T` terminate | `POST /api/agents/{id}/terminate`, `{}` | Board only and not undone: the agent's runs and queued wakes are cancelled, and so are those of the agents reporting to it, which the prompt counts. Sent only when the agent's name is typed |
+
+`POST /api/agents/{id}/heartbeat/invoke` is a legacy form of the wakeup `w` already sends, so it is not used. Verified in the scratch company on 2026-12-01: a $1 budget set and removed, a session reset, and a throwaway agent created for the purpose terminated.
+
 ## Risks and open questions
 
 | Risk | Effect | Mitigation |
