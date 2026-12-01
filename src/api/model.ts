@@ -258,14 +258,31 @@ export type RoutineSummary = {
   concurrency: string
 }
 
-export type RoutineTrigger = { label: string; enabled: boolean; nextRunAt: string | null; timezone: string | null }
+export type RoutineTrigger = {
+  id: string
+  /** "schedule", "webhook" or "api"; clipode edits schedules and only names, switches and deletes the others. */
+  kind: string
+  label: string
+  enabled: boolean
+  nextRunAt: string | null
+  timezone: string | null
+  cronExpression: string | null
+}
 
 export type RoutineDetail = RoutineSummary & {
   description: string | null
   triggers: RoutineTrigger[]
+  /** The revision an edit is based on; the server refuses an edit when someone else changed the routine since. */
+  revisionId: string | null
   /** What happens to runs missed while the server was down: "skip_missed", "enqueue_missed_with_cap", … */
   catchUp: string
 }
+
+/** The fields clipode edits on a routine, as the task dialog collects them. */
+export type RoutineFields = { title: string; description: string | null; projectId: string | null; assigneeAgentId: string | null }
+
+/** A schedule as the server takes it: a five-field cron line in a time zone, with a label people read. */
+export type Schedule = { cronExpression: string; timezone: string; label: string }
 
 /** One run of a routine: the task it created, or why it made none ("coalesced" into a run still going, "skipped", "failed"). */
 export type RoutineRun = { id: string; status: string; source: string; at: string; taskId: string | null; identifier: string | null; failure: string | null }

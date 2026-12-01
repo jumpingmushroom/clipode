@@ -38,6 +38,8 @@ export function TaskDialog(props: {
   initial: TaskForm
   /** Editing changes text, project and assignee; model, mode and privacy are set when a task is created. */
   edit?: boolean
+  /** A routine's title is not generated, so it must be written. */
+  titleRequired?: boolean
   onSubmit: (form: TaskForm) => Promise<void>
 }) {
   const { theme } = useTheme()
@@ -92,6 +94,7 @@ export function TaskDialog(props: {
     // A second ctrl+s while saving would send the task again, with a new idempotency key.
     if (busy()) return
     const value = { ...form(), ...texts() }
+    if (props.titleRequired && !value.title.trim()) return setError("Write a title")
     if (!value.description.trim() && !value.title.trim()) return setError("Write a description (or a title)")
     setBusy(true)
     setError(null)
@@ -214,7 +217,7 @@ export function TaskDialog(props: {
               ref={(r: InputRenderable) => (title = r)}
               flexGrow={1}
               value={form().title}
-              placeholder="Optional: generated from the description"
+              placeholder={props.titleRequired ? "Required" : "Optional: generated from the description"}
               placeholderColor={theme().muted}
               textColor={theme().text}
               focusedTextColor={theme().text}

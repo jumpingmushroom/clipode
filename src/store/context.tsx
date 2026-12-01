@@ -29,7 +29,7 @@ export function createCompanyStores(session: Session, companyId: string) {
     issues: createIssuesStore(session, companyId),
     costs: createCostsStore(session, companyId),
     routines,
-    routine: createRoutineStore(session, routines),
+    routine: createRoutineStore(session, companyId, routines),
     activity: createResource<ActivityEntry[]>(() => listActivity(session.client(), companyId), [], session.handleError),
     dashboard: createResource<DashboardSummary | null>(() => getDashboard(session.client(), companyId), null, session.handleError),
     recentRuns: createResource<RecentRun[]>(() => listLiveRuns(session.client(), companyId, { minCount: RECENT_RUNS, limit: RECENT_RUNS }), [], session.handleError),

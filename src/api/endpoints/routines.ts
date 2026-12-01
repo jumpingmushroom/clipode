@@ -2,7 +2,7 @@
 // as probed in the scratch company on 2026-11-25.
 import type { RoutineListItem } from "@paperclipai/shared"
 import type { Client } from "../client.ts"
-import type { RoutineDetail, RoutineRun, RoutineSummary } from "../model.ts"
+import type { RoutineDetail, RoutineFields, RoutineRun, RoutineSummary, Schedule } from "../model.ts"
 
 const id = encodeURIComponent
 const iso = (d: Date | string | null | undefined) => (d ? String(d) : null)
@@ -41,6 +41,7 @@ type WireDetail = Omit<RoutineListItem, "lastRun"> & {
   description: string | null
   descriptionDocument?: { body: string } | null
   catchUpPolicy: string
+  latestRevisionId?: string | null
   recentRuns?: RoutineListItem["lastRun"][]
 }
 
@@ -49,7 +50,16 @@ export async function getRoutine(client: Client, routineId: string): Promise<Rou
   return {
     ...toRoutine({ ...r, lastRun: r.recentRuns?.[0] ?? null } as RoutineListItem),
     description: r.descriptionDocument?.body ?? r.description,
-    triggers: r.triggers.map((t) => ({ label: t.label ?? t.cronExpression ?? t.kind, enabled: t.enabled, nextRunAt: iso(t.nextRunAt), timezone: t.timezone ?? null })),
+    triggers: r.triggers.map((t) => ({
+      id: t.id,
+      kind: t.kind,
+      label: t.label ?? t.cronExpression ?? t.kind,
+      enabled: t.enabled,
+      nextRunAt: iso(t.nextRunAt),
+      timezone: t.timezone ?? null,
+      cronExpression: t.cronExpression ?? null,
+    })),
+    revisionId: r.latestRevisionId ?? null,
     catchUp: r.catchUpPolicy,
   }
 }
@@ -90,4 +100,29 @@ export function runRoutine(client: Client, routineId: string, idempotencyKey: st
 /** Pauses or resumes a routine's triggers. The route takes many fields; clipode sends only the status. */
 export function setRoutineStatus(client: Client, routineId: string, status: "active" | "paused") {
   return client.request("PATCH", `/api/routines/${id(routineId)}`, { body: { status } })
+}
+
+// Creating and editing routines and their schedules (1.38), as probed in the scratch company.
+
+/** A new routine, active and with no trigger yet, so it runs only when started until a schedule is added. */
+export function createRoutine(client: Client, companyId: string, fields: RoutineFields) {
+  return client.post<{ id: string }>(`/api/companies/${id(companyId)}/routines`, fields)
+}
+
+/** Changes the routine's text, project and agent, refused when it changed since `baseRevisionId`. */
+export function updateRoutine(client: Client, routineId: string, fields: RoutineFields, baseRevisionId: string | null) {
+  return client.request("PATCH", `/api/routines/${id(routineId)}`, { body: { ...fields, ...(baseRevisionId ? { baseRevisionId } : {}) } })
+}
+
+export function addSchedule(client: Client, routineId: string, schedule: Schedule) {
+  return client.post(`/api/routines/${id(routineId)}/triggers`, { kind: "schedule", ...schedule })
+}
+
+/** Changes a trigger: its schedule, label, or whether it is on. */
+export function updateTrigger(client: Client, triggerId: string, patch: Partial<Schedule> & { enabled?: boolean }) {
+  return client.request("PATCH", `/api/routine-triggers/${id(triggerId)}`, { body: patch })
+}
+
+export function deleteTrigger(client: Client, triggerId: string) {
+  return client.delete(`/api/routine-triggers/${id(triggerId)}`)
 }

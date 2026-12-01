@@ -13,6 +13,7 @@ import { useListCursor } from "../ui/list-cursor.ts"
 import { Frame, useMainWidth } from "./frame.tsx"
 import { SidebarHeader, SidebarLine } from "./inbox-sidebar.tsx"
 import { useRoutineActions } from "./routine-actions.tsx"
+import { useNewRoutine } from "./routine-edit.tsx"
 
 const schedule = (r: RoutineSummary) => (r.schedule ?? "no trigger") + (r.moreTriggers ? ` +${r.moreTriggers}` : "")
 /** The task to open: the one a run is working on, else the last run's. */
@@ -56,6 +57,7 @@ export function RoutinesScreen(props: { version: string; sidebar: boolean }) {
     ],
   }))
   useRoutineActions(current)
+  useNewRoutine()
   useCommands(() => [{ name: "routines.refresh", title: "Refresh", category: "View", keys: "r", run: () => void company.routines.refresh() }])
 
   return (
@@ -64,7 +66,7 @@ export function RoutinesScreen(props: { version: string; sidebar: boolean }) {
       badge={company.attention.badge()}
       showSidebar={props.sidebar}
       sidebar={<Show when={current()}>{(r: () => RoutineSummary) => <RoutineSidebar routine={r()} now={now()} />}</Show>}
-      hints={[["j/k", "move"], ["enter", "open"], ["o", "open task"], ["w", "run now"], ["p", "pause/resume"], ["r", "refresh"], ["g", "go to"], ["ctrl+p", "commands"], ["?", "help"]]}
+      hints={[["j/k", "move"], ["enter", "open"], ["o", "open task"], ["w", "run now"], ["p", "pause/resume"], ["n", "new"], ["r", "refresh"], ["g", "go to"], ["ctrl+p", "commands"], ["?", "help"]]}
       narrowHints={[["j/k", "move"], ["enter", "open"], ["^p", "cmds"]]}
       version={props.version}
     >

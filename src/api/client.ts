@@ -1,7 +1,7 @@
 // HTTP access to one Paperclip instance: base URL, cookie jar, Origin header, write guard, typed errors.
 
 // GET goes anywhere. Sign-in and sign-out are always allowed; the writes below only when the client allows writes.
-// Phase 3 adds creating and updating tasks, agent and run controls, the inbox's other decisions (declining a connection request and withdrawing a request among them), pausing, resuming, cancelling and restoring a task's subtree, replying to and resolving document comments, and an agent's budget, session reset and termination, and running, pausing and resuming routines; phase 4 adds marking a task read. Each pattern is a whole path; an id segment is anything but "/", and paths with "." or ".." segments never match.
+// Phase 3 adds creating and updating tasks, agent and run controls, the inbox's other decisions (declining a connection request and withdrawing a request among them), pausing, resuming, cancelling and restoring a task's subtree, replying to and resolving document comments, an agent's budget, session reset and termination, and creating and editing routines and their schedules, and running, pausing and resuming routines; phase 4 adds marking a task read. Each pattern is a whole path; an id segment is anything but "/", and paths with "." or ".." segments never match.
 const AUTH = [/^\/api\/auth\/sign-(in\/email|out)$/]
 const ID = "[^/]+"
 const WRITES: Record<string, RegExp[]> = {
@@ -22,10 +22,11 @@ const WRITES: Record<string, RegExp[]> = {
     new RegExp(`^/api/companies/${ID}/issues/${ID}/attachments$`),
     new RegExp(`^/api/agents/${ID}/(pause|resume|wakeup|clear-error|terminate|runtime-state/reset-session)$`),
     new RegExp(`^/api/heartbeat-runs/${ID}/cancel$`),
-    new RegExp(`^/api/routines/${ID}/run$`),
+    new RegExp(`^/api/routines/${ID}/(run|triggers)$`),
+    new RegExp(`^/api/companies/${ID}/routines$`),
   ],
-  PATCH: [new RegExp(`^/api/issues/${ID}$`), new RegExp(`^/api/agents/${ID}/budgets$`), new RegExp(`^/api/routines/${ID}$`), new RegExp(`^/api/issues/${ID}/documents/${ID}/annotations/${ID}$`)],
-  DELETE: [new RegExp(`^/api/companies/${ID}/inbox-dismissals/${ID}$`)],
+  PATCH: [new RegExp(`^/api/issues/${ID}$`), new RegExp(`^/api/agents/${ID}/budgets$`), new RegExp(`^/api/routines/${ID}$`), new RegExp(`^/api/routine-triggers/${ID}$`), new RegExp(`^/api/issues/${ID}/documents/${ID}/annotations/${ID}$`)],
+  DELETE: [new RegExp(`^/api/companies/${ID}/inbox-dismissals/${ID}$`), new RegExp(`^/api/routine-triggers/${ID}$`)],
 }
 
 /** Whether a request may be sent. Exported for tests. */

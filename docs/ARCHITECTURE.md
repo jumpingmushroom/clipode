@@ -657,6 +657,16 @@ Audit feed (1.37), asked for on 2026-12-01; the user chose to fold it into Activ
 - A short list (bookkeeping hidden, or a narrow filter) loads up to five pages by itself; after that, `j` on the last rows loads more. The line under the list says whether more is loading or the start of the activity is reached. The sidebar adds the run an entry came from.
 - Left out: the CSV export (`…/agent-actions.csv`), date ranges, and filtering by person (`responsibleUserId`).
 
+Routine editing (1.38), asked for on 2026-12-01; the user chose creating, editing and schedules over schedules only.
+
+| Key | Route at `2026.1117.0` | Notes |
+| --- | --- | --- |
+| `n` on Routines | `POST /api/companies/{companyId}/routines`, `{ title, description, projectId, assigneeAgentId }` | The task dialog in its edit form (description, title, project, agent) with the title required. The routine starts active with no trigger, so it runs only by hand until a schedule is added; the screen opens on it |
+| `e` on a routine | `PATCH /api/routines/{id}`, the same fields and `baseRevisionId` | The routine's `latestRevisionId` when it was read; the server answers 409 "Routine was updated by someone else" when it changed since |
+| `t` on a routine | `POST /api/routines/{id}/triggers` (`kind: "schedule"`, `cronExpression`, `timezone`, `label`), `PATCH /api/routine-triggers/{id}`, `DELETE /api/routine-triggers/{id}` | Lists the triggers and "Add a schedule". A schedule is picked as in the web UI: every hour (at a minute), every day, weekdays, once a week (a day), once a month (a day), or a cron line; then a time, a time zone (the routine's, else this machine's) and a label made from the choice ("Weekdays at 07:30"), both editable. A trigger can have its schedule changed (schedules only), be renamed, turned off or on, or deleted after a confirmation. Webhook and API triggers are made and set up in the web UI |
+
+The server checks cron lines and time zones and its reasons are shown as they are ("Value 61 out of range [0–59] for cron minute field", "Invalid timezone: Mars/Olympus"). Verified in the scratch company on 2026-12-01 with a paused routine, "clipode routine test (edited)", which is left there without triggers. Left out: variables, concurrency and catch-up policies, priority, and restoring revisions.
+
 ## Risks and open questions
 
 | Risk | Effect | Mitigation |

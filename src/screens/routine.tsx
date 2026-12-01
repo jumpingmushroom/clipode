@@ -4,7 +4,7 @@ import { useBindings } from "@opentui/keymap/solid"
 import { createSignal, For, onCleanup, onMount, Show } from "solid-js"
 import type { RoutineDetail, RoutineRun } from "../api/model.ts"
 import { useRoute } from "../route.tsx"
-import { useCompany } from "../store/context.tsx"
+import { useCompany, useStores } from "../store/context.tsx"
 import { useTheme } from "../theme/context.tsx"
 import type { Theme } from "../theme/tokens.ts"
 import { dateTime, fit, until } from "../ui/format.ts"
@@ -13,6 +13,7 @@ import { Markdown } from "../ui/markdown.tsx"
 import { Frame } from "./frame.tsx"
 import { SidebarHeader, SidebarLine } from "./inbox-sidebar.tsx"
 import { useRoutineActions } from "./routine-actions.tsx"
+import { useRoutineEditing } from "./routine-edit.tsx"
 import { useTaskRefs } from "./task-refs.tsx"
 
 function runMark(status: string, theme: Theme): [string, RGBA] {
@@ -27,6 +28,7 @@ export function RoutineScreen(props: { id: string; version: string; sidebar: boo
   const company = useCompany()
   const route = useRoute()
   const links = useTaskRefs()
+  const { session } = useStores()
   const detail = company.routine.detail(props.id)
   const runs = company.routine.runs(props.id)
   const { setSelected, index, move } = useListCursor(() => runs.data.length, (i) => `routine-run-${i}`, () => scroll)
@@ -45,6 +47,7 @@ export function RoutineScreen(props: { id: string; version: string; sidebar: boo
 
   const r = () => detail.data
   useRoutineActions(() => r() ?? undefined)
+  useRoutineEditing(r)
   const open = () => {
     const taskId = runs.data[index()]?.taskId
     if (taskId) route.navigate({ name: "thread", id: taskId })
@@ -66,7 +69,7 @@ export function RoutineScreen(props: { id: string; version: string; sidebar: boo
       badge={company.attention.badge()}
       showSidebar={props.sidebar}
       sidebar={<Show when={r()}>{(d: () => RoutineDetail) => <RoutineDetailSidebar routine={d()} />}</Show>}
-      hints={[["esc", "back"], ["j/k", "move"], ["enter", "open task"], ["w", "run now"], ["p", "pause/resume"], ["r", "refresh"], ["ctrl+p", "commands"]]}
+      hints={[["esc", "back"], ["j/k", "move"], ["enter", "open task"], ["w", "run now"], ["p", "pause/resume"], ...(session.client().writes ? ([["t", "schedules"], ["e", "edit"]] as [string, string][]) : []), ["r", "refresh"], ["ctrl+p", "commands"]]}
       narrowHints={[["esc", "back"], ["enter", "open task"]]}
       version={props.version}
     >
@@ -92,7 +95,7 @@ export function RoutineScreen(props: { id: string; version: string; sidebar: boo
           <text fg={theme().accent} attributes={TextAttributes.BOLD} marginTop={1}>
             Triggers
           </text>
-          <Show when={r()!.triggers.length} fallback={<text fg={theme().muted}>None: it runs only when started by hand (w).</text>}>
+          <Show when={r()!.triggers.length} fallback={<text fg={theme().muted}>None: it runs only when started by hand (w). t adds a schedule.</text>}>
             <For each={r()!.triggers}>
               {(t) => (
                 <text fg={t.enabled ? theme().text : theme().muted} wrapMode="none">
