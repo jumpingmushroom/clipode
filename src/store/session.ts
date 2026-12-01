@@ -3,6 +3,7 @@ import { createStore } from "solid-js/store"
 import { clearCookie, getSession, loadCookie, saveCookie, signIn as apiSignIn, signOut as apiSignOut, SignInError } from "../api/auth.ts"
 import { ApiError, Client } from "../api/client.ts"
 import { listCompanies } from "../api/endpoints/companies.ts"
+import { getServerVersion, versionNote } from "../api/version.ts"
 import type { CompanySummary } from "../api/model.ts"
 export type { CompanySummary } from "../api/model.ts"
 
@@ -46,11 +47,14 @@ export function createSession(opts: SessionOptions = {}) {
   })
   let client = new Client(opts.url || "http://localhost")
   const lastAssignee = { ...opts.lastAssignee }
+  // Shown once per sign-in, not on every company switch.
+  let versionWarning: string | null = null
 
   async function enter() {
     const session = await getSession(client)
     if (!session) return false
-    const companies = await listCompanies(client)
+    const [companies, version] = await Promise.all([listCompanies(client), getServerVersion(client)])
+    versionWarning = versionNote(version)
     const remembered = opts.lastCompany?.[client.baseUrl]
     const companyId = companies.find((c) => c.id === remembered)?.id ?? (companies.length === 1 ? companies[0]!.id : null)
     set({ status: "ready", userName: session.user.name ?? session.user.email, userId: session.user.id, email: session.user.email ?? state.email, companies, companyId, error: null })
@@ -104,6 +108,12 @@ export function createSession(opts: SessionOptions = {}) {
     expire() {
       void clearCookie(client.baseUrl, opts.authPath)
       set({ status: "signed-out", companyId: null, error: "Your session expired. Sign in again." })
+    },
+    /** The server-version warning from sign-in, once; null after that or when the version is supported. */
+    takeVersionWarning() {
+      const note = versionWarning
+      versionWarning = null
+      return note
     },
     lastAssignee: (companyId: string): string | undefined => lastAssignee[companyId],
     rememberAssignee(companyId: string, agentId: string) {

@@ -26,9 +26,22 @@ export function toTask(i: IssueRow): TaskSummary {
 }
 
 /** Tasks without bodies, optionally filtered by status ("in_progress,in_review"). */
+/** The most tasks the list route sends in one page. */
+export const TASK_PAGE = 1000
+
+/**
+ * Every task, a page at a time: the server sends 500 by default and at most 1000, so a full page means there may be
+ * more. Rows already seen (a task moved between pages) are skipped, and a page with nothing new ends the loop.
+ */
 export async function listTasks(client: Client, companyId: string, status?: string): Promise<TaskSummary[]> {
-  const rows = await client.get<IssueRow[]>(`/api/companies/${id(companyId)}/issues`, { status, view: "index" })
-  return rows.map(toTask)
+  const seen = new Map<string, IssueRow>()
+  for (let offset = 0; ; offset += TASK_PAGE) {
+    const page = await client.get<IssueRow[]>(`/api/companies/${id(companyId)}/issues`, { status, view: "index", limit: TASK_PAGE, offset })
+    const before = seen.size
+    for (const row of page) if (!seen.has(row.id)) seen.set(row.id, row)
+    if (page.length < TASK_PAGE || seen.size === before) break
+  }
+  return [...seen.values()].map(toTask)
 }
 
 /** The tasks you have touched, newest activity first (the server sends at most 100), with whether each is unread. */

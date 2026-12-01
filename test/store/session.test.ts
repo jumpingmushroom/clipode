@@ -39,3 +39,13 @@ test("with an expired cookie the next start shows sign-in with the URL and email
   await next.start()
   expect(next.state).toMatchObject({ status: "signed-out", url: server.url, email: "user@example.com" })
 })
+
+test("a server newer than the tested version warns once per sign-in, and an unknown version not at all", async () => {
+  const session = createSession({ authPath: await authPath() })
+  await session.signIn(server.url, "user@example.com", PASSWORD)
+  expect(session.takeVersionWarning()).toBeNull()
+  server.set("/api/health", { status: "ok", version: "2027.101.0" })
+  await session.signIn(server.url, "user@example.com", PASSWORD)
+  expect(session.takeVersionWarning()).toContain("2027.101.0 is newer than")
+  expect(session.takeVersionWarning()).toBeNull()
+})

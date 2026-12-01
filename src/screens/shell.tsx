@@ -113,6 +113,10 @@ function Main(props: { version: string; config?: Config; onRestart?: () => void 
   const pending = useKeymapSelector((k) => k.getPendingSequence())
   const leader = useLeader()
   const [quitArmed, setQuitArmed] = createSignal(false)
+  onMount(() => {
+    const warning = session.takeVersionWarning()
+    if (warning) toast.show(warning, "warning", 10000)
+  })
   const [sidebar, setSidebar] = createSignal(props.config?.sidebar !== "hide")
   const [focused, setFocused] = createSignal(true)
   const company = useCompany()

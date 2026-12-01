@@ -327,6 +327,7 @@ The client signs in the way the web UI and paperclip-android do: with an email a
 | Attention inbox | `GET /api/companies/{id}/attention` with `view`, `sort`, `limit`, `cursor`, `includeDismissed` |
 | Inbox counts for the badge | `GET /api/companies/{id}/attention/summary` |
 | Tasks, one task, its comments | Issue endpoints under `/api/companies/{id}/issues` and `/api/issues/{id}`; see `docs/api/issues.md` in the Paperclip repo |
+| Server version | `GET /api/health` (public), read once at sign-in; `version` is compared with the tested and oldest supported versions in `src/api/version.ts` |
 | Runs for a company | `GET /api/companies/{id}/heartbeat-runs` |
 | One run, its events, its log | `GET /api/heartbeat-runs/{id}`, `/events`, and `/log` with `offset` and `limitBytes` |
 | Agents | Agent endpoints; see `docs/api/agents.md` |
@@ -599,7 +600,8 @@ The build order puts the riskiest unknowns first: talking to the real instance, 
 
 | Risk | Effect | Mitigation |
 | --- | --- | --- |
-| Paperclip's API changes between releases | Screens break after a server upgrade | Pinned generated types, tolerant decoding, a visible warning on shape mismatch, a tested-version note in the README |
+| Paperclip's API changes between releases | Screens break after a server upgrade | Pinned generated types, tolerant decoding, a tested-version note in the README, and (since 1.31) a warning toast at sign-in when `/api/health` reports a version newer than the tested one or older than the oldest supported |
+| Long lists are paged by the server | A list silently stops at the first page | The task list is read in pages of 1000 (`limit`, `offset`) until a short page; the server's default page is 500, and on 2026-12-01 one company had 1032 tasks, so 1.30 and earlier showed only 500 of them. The decided history and activity still read only their newest 100 and 300, which is what those screens are for. |
 | The OpenAPI document is hand-maintained and may lag the routes | Generated types are wrong in places | Cross-check with `@paperclipai/shared` and with recorded responses from the real instance |
 | Sign-in is blocked by the trusted-origins check or a proxy in front of the instance | Cannot authenticate | Send the instance origin; detect HTML sign-in pages and say so; keep the bearer-token path as a fallback |
 | The live-events handshake is more involved than the type file suggests | Live updates slip | Polling is built first and always works; the WebSocket is an upgrade |
