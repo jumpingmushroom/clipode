@@ -2,13 +2,13 @@
 import { basename } from "node:path"
 import { createMemo } from "solid-js"
 import { createStore } from "solid-js/store"
-import { applyTree, checkMonitorNow, downloadAttachment, listAttachments, commentAndAssign, createTask, getDocument, getHeldComments, getRevisions, getTask, getTaskCost, getThread, handBackAgent, listMine, listProjects, listTasks, markRead, postComment, previewTree, retryNow, sendHeldComments, updateTask, uploadAttachment, type NewTask, type TaskPatch } from "../api/endpoints/issues.ts"
+import { applyTree, checkMonitorNow, downloadAttachment, listAnnotations, listAttachments, replyAnnotation, setAnnotationStatus, commentAndAssign, createTask, getDocument, getHeldComments, getRevisions, getTask, getTaskCost, getThread, handBackAgent, listMine, listProjects, listTasks, markRead, postComment, previewTree, retryNow, sendHeldComments, updateTask, uploadAttachment, type NewTask, type TaskPatch } from "../api/endpoints/issues.ts"
 import { ApiError } from "../api/client.ts"
-import type { Attachment, DocumentRevision, HeldComments, MineTask, ProjectSummary, TaskCost, TaskDetail, TaskDocument, TaskSummary, ThreadEntry, TreeMode, TreePreview } from "../api/model.ts"
+import type { AnnotationThread, Attachment, DocumentRevision, HeldComments, MineTask, ProjectSummary, TaskCost, TaskDetail, TaskDocument, TaskSummary, ThreadEntry, TreeMode, TreePreview } from "../api/model.ts"
 import { downloadsDir, saveFile } from "../downloads.ts"
 import { cached, createResource, type Resource } from "./resource.ts"
 import type { Session } from "./session.ts"
-export type { Attachment, DocumentSummary, HeldComments, TreeMode, TreePreview, MineTask, Waiting, ProjectSummary, TaskCost, TaskDetail, TaskDocument, TaskSummary, ThreadEntry } from "../api/model.ts"
+export type { AnnotationThread, Attachment, DocumentSummary, HeldComments, TreeMode, TreePreview, MineTask, Waiting, ProjectSummary, TaskCost, TaskDetail, TaskDocument, TaskSummary, ThreadEntry } from "../api/model.ts"
 export type { NewTask, TaskPatch } from "../api/endpoints/issues.ts"
 
 export const IN_FLIGHT = ["in_progress", "in_review", "blocked"]
@@ -24,6 +24,7 @@ export function createIssuesStore(session: Session, companyId: string) {
   const mine = createResource<MineTask[]>(() => listMine(session.client(), companyId), [], session.handleError)
   const projects = createResource<ProjectSummary[]>(() => listProjects(session.client(), companyId), [], session.handleError)
   const [threads, setThreads] = createStore<Record<string, Thread>>({})
+  const comments = new Map<string, Resource<AnnotationThread[]>>()
   const documents = new Map<string, Resource<TaskDocument | null>>()
   const revisions = new Map<string, Resource<DocumentRevision[]>>()
 
@@ -161,6 +162,18 @@ export function createIssuesStore(session: Session, companyId: string) {
     /** One document of a task, created on first use; the screen reads it again on every visit. */
     document(issueId: string, key: string): Resource<TaskDocument | null> {
       return cached(documents, `${issueId}/${key}`, () => createResource<TaskDocument | null>(() => getDocument(session.client(), issueId, key), null, session.handleError))
+    },
+    /** The comment threads on a document, created on first use. */
+    annotations(issueId: string, key: string): Resource<AnnotationThread[]> {
+      return cached(comments, `${issueId}/${key}`, () => createResource<AnnotationThread[]>(() => listAnnotations(session.client(), issueId, key), [], session.handleError))
+    },
+    async replyAnnotation(issueId: string, key: string, threadId: string, body: string) {
+      await replyAnnotation(session.client(), issueId, key, threadId, body).catch((err) => Promise.reject(notSent(err)))
+      void this.annotations(issueId, key).refresh()
+    },
+    async setAnnotationStatus(issueId: string, key: string, threadId: string, status: "open" | "resolved") {
+      await setAnnotationStatus(session.client(), issueId, key, threadId, status).catch((err) => Promise.reject(notSent(err)))
+      void this.annotations(issueId, key).refresh()
     },
     /** Every revision of a document, newest first, created on first use. */
     revisions(issueId: string, key: string): Resource<DocumentRevision[]> {

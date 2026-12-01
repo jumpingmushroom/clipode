@@ -27,6 +27,7 @@ export function CommandPalette() {
 const BASICS: [string, string][] = [
   ["Move in a list or scroll", "j/k  up/down"],
   ["Open the selected row", "enter"],
+  ["Reply to the selected document comment", "enter (in comments)"],
   ["Back, or close a dialog", "esc"],
   ["Page through a dialog list", "pageup/pagedown"],
   ["Move in a dialog list", "ctrl+p/ctrl+n"],

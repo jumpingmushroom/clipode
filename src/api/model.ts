@@ -331,6 +331,17 @@ export type DecidedEntry = {
 }
 
 /** A file an agent produced: a task's document, or an image, text or other file recorded as a work product. */
+/** A comment thread on a passage of a task document, as the web UI's document comments. */
+export type AnnotationThread = {
+  id: string
+  status: "open" | "resolved"
+  /** Whether the passage is still in the document: "active", "stale" (moved or changed) or "orphaned" (gone). */
+  anchor: string
+  quote: string
+  revision: number
+  comments: { id: string; body: string; agentId: string | null; userId: string | null; at: string }[]
+}
+
 /** A file on a task: uploaded by you or produced by an agent. */
 export type Attachment = { id: string; name: string; contentType: string; size: number; createdAt: string; agentId: string | null }
 

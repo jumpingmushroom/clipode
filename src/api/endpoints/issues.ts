@@ -2,7 +2,7 @@
 import type { Issue, IssueComment, Project } from "@paperclipai/shared"
 import { basename } from "node:path"
 import type { Client } from "../client.ts"
-import type { Attachment, DocumentRevision, DocumentSummary, HeldComments, MineTask, Waiting, ProjectSummary, TaskCost, TaskDetail, TaskDocument, TaskSummary, ThreadEntry, TreeMode, TreePreview } from "../model.ts"
+import type { AnnotationThread, Attachment, DocumentRevision, DocumentSummary, HeldComments, MineTask, Waiting, ProjectSummary, TaskCost, TaskDetail, TaskDocument, TaskSummary, ThreadEntry, TreeMode, TreePreview } from "../model.ts"
 
 const id = encodeURIComponent
 
@@ -349,4 +349,41 @@ export async function listAttachments(client: Client, issueId: string): Promise<
 /** One attachment's bytes. */
 export function downloadAttachment(client: Client, attachmentId: string) {
   return client.bytes(`/api/attachments/${id(attachmentId)}/content`)
+}
+
+type WireThread = {
+  id: string
+  status: "open" | "resolved"
+  anchorState: string
+  selectedText: string
+  currentRevisionNumber: number
+  createdAt: string
+  comments?: { id: string; body: string; authorAgentId: string | null; authorUserId: string | null; createdAt: string }[]
+}
+const annotations = (issueId: string, key: string) => `/api/issues/${id(issueId)}/documents/${id(key)}/annotations`
+
+/** Every comment thread on a document, open and resolved, with their comments, oldest first. */
+export async function listAnnotations(client: Client, issueId: string, key: string): Promise<AnnotationThread[]> {
+  const rows = await client.get<WireThread[]>(annotations(issueId, key), { status: "all", includeComments: true })
+  return rows
+    .map((t) => ({
+      id: t.id,
+      status: t.status,
+      anchor: t.anchorState,
+      quote: t.selectedText,
+      revision: t.currentRevisionNumber,
+      comments: (t.comments ?? []).map((c) => ({ id: c.id, body: c.body, agentId: c.authorAgentId, userId: c.authorUserId, at: String(c.createdAt) })),
+      at: String(t.createdAt),
+    }))
+    .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+    .map(({ at: _, ...t }) => t)
+}
+
+/** Replies in a document comment thread. It does not wake the agent. */
+export function replyAnnotation(client: Client, issueId: string, key: string, threadId: string, body: string) {
+  return client.post(`${annotations(issueId, key)}/${id(threadId)}/comments`, { body })
+}
+
+export function setAnnotationStatus(client: Client, issueId: string, key: string, threadId: string, status: "open" | "resolved") {
+  return client.request("PATCH", `${annotations(issueId, key)}/${id(threadId)}`, { body: { status } })
 }

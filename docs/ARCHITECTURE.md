@@ -630,6 +630,16 @@ Attachments (1.34), asked for on 2026-12-01. The thread lists a task's files und
 - Files are saved into `~/Downloads`, or the home directory without one, under the server's file name made safe (no folders, control characters or leading dots) and never over an existing file: a taken name becomes `name (1).ext`. A toast says where. Nothing is opened, since clipode often runs over SSH.
 - Probed on 2026-12-01: 4, 27 and 26 file artifacts in three companies, mostly PNG images, every one with a content path; one 184 KB screenshot downloaded intact.
 
+Document comments (1.35), asked for on 2026-12-01: the comment threads the web UI attaches to a passage of a task document. `c` on the document screen switches between the document and its comments, read on every visit and on `r`:
+
+| Action | Route at `2026.1117.0` | Notes |
+| --- | --- | --- |
+| List | `GET /api/issues/{id}/documents/{key}/annotations?status=all&includeComments=true` | Threads with `status` (open or resolved), `anchorState` (active, stale when the passage changed, orphaned when it is gone), `selectedText`, `currentRevisionNumber` and `comments` (body, author, time). Shown oldest first, the passage quoted, resolved ones in muted colours; the header counts the open ones |
+| Reply | `POST …/annotations/{threadId}/comments`, `{ body }` | `enter` on the selected thread. It does not wake the agent, which the prompt says |
+| Resolve or reopen | `PATCH …/annotations/{threadId}`, `{ status }` | `x` toggles |
+
+Starting a thread is left to the web UI: it needs the passage's exact text and character offsets, chosen with a mouse. Probed on 2026-12-01: no company had a single thread; verified in the scratch company by creating a test document with one thread on CLI-17, then replying to it and resolving it through these routes. `esc` in the comments view returns to the document.
+
 ## Risks and open questions
 
 | Risk | Effect | Mitigation |

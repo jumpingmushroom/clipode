@@ -1,7 +1,7 @@
 // HTTP access to one Paperclip instance: base URL, cookie jar, Origin header, write guard, typed errors.
 
 // GET goes anywhere. Sign-in and sign-out are always allowed; the writes below only when the client allows writes.
-// Phase 3 adds creating and updating tasks, agent and run controls, the inbox's other decisions (declining a connection request and withdrawing a request among them), pausing, resuming, cancelling and restoring a task's subtree, and running, pausing and resuming routines; phase 4 adds marking a task read. Each pattern is a whole path; an id segment is anything but "/", and paths with "." or ".." segments never match.
+// Phase 3 adds creating and updating tasks, agent and run controls, the inbox's other decisions (declining a connection request and withdrawing a request among them), pausing, resuming, cancelling and restoring a task's subtree, replying to and resolving document comments, and running, pausing and resuming routines; phase 4 adds marking a task read. Each pattern is a whole path; an id segment is anything but "/", and paths with "." or ".." segments never match.
 const AUTH = [/^\/api\/auth\/sign-(in\/email|out)$/]
 const ID = "[^/]+"
 const WRITES: Record<string, RegExp[]> = {
@@ -16,6 +16,7 @@ const WRITES: Record<string, RegExp[]> = {
     new RegExp(`^/api/issues/${ID}/(retry|recovery-actions/resolve|queued-comments/interrupt|monitor/check-now|scheduled-retry/retry-now|read)$`),
     new RegExp(`^/api/issues/${ID}/stalled-review-decision$`),
     new RegExp(`^/api/issues/${ID}/comments$`),
+    new RegExp(`^/api/issues/${ID}/documents/${ID}/annotations/${ID}/comments$`),
     new RegExp(`^/api/companies/${ID}/inbox-dismissals$`),
     new RegExp(`^/api/companies/${ID}/issues$`),
     new RegExp(`^/api/companies/${ID}/issues/${ID}/attachments$`),
@@ -23,7 +24,7 @@ const WRITES: Record<string, RegExp[]> = {
     new RegExp(`^/api/heartbeat-runs/${ID}/cancel$`),
     new RegExp(`^/api/routines/${ID}/run$`),
   ],
-  PATCH: [new RegExp(`^/api/issues/${ID}$`), new RegExp(`^/api/routines/${ID}$`)],
+  PATCH: [new RegExp(`^/api/issues/${ID}$`), new RegExp(`^/api/routines/${ID}$`), new RegExp(`^/api/issues/${ID}/documents/${ID}/annotations/${ID}$`)],
   DELETE: [new RegExp(`^/api/companies/${ID}/inbox-dismissals/${ID}$`)],
 }
 

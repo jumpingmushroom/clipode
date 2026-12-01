@@ -113,3 +113,42 @@ test("[ and ] step through older revisions with their change notes, read once", 
   expect(text).not.toContain(" of 3")
   expect(app.server.requests.filter((r) => r.endsWith("/revisions"))).toHaveLength(1)
 })
+
+test("c shows a document's comments; enter replies, x resolves, and esc returns to the document", async () => {
+  const base = `/api/issues/${THREAD_ID}/documents/plan`
+  const thread = (id: string, status: string, quote: string, body: string) => ({
+    id, status, anchorState: id === "t2" ? "stale" : "active", selectedText: quote, currentRevisionNumber: 2, createdAt: `2026-11-2${id === "t1" ? 1 : 2}T10:00:00.000Z`,
+    comments: [{ id: `${id}-c`, body, authorAgentId: null, authorUserId: "u", createdAt: "2026-11-22T10:00:00.000Z" }],
+  })
+  app = await startApp({
+    route: { name: "document", issueId: THREAD_ID, key: "plan" },
+    before: (s) => {
+      s.set(base, { ...doc, key: "plan", title: "Launch plan", body: "Ship on **Friday**." })
+      s.set(`${base}/annotations`, [thread("t2", "resolved", "the old date", "Fixed"), thread("t1", "open", "Ship on Friday", "Is Friday firm?")])
+    },
+  })
+  let text = await app.frame()
+  expect(text).toContain("c comments (1 open)")
+  app.mockInput.pressKey("c")
+  text = await app.frame()
+  expect(text).toContain("Comments · 1 open of 2")
+  // Oldest first: the open thread from the 21st, then the resolved one.
+  expect(text).toMatch(/● “Ship on Friday”[\s\S]*Is Friday firm\?[\s\S]*✓ “the old date”/)
+  expect(text).toContain("resolved · revision 2 · the passage has changed since")
+  expect(text).toContain("You · ")
+  app.mockInput.pressEnter()
+  expect(await app.frame()).toContain("Reply")
+  await app.mockInput.typeText("Yes, firm")
+  app.mockInput.pressEnter()
+  await Bun.sleep(60)
+  expect(app.server.writes[0]).toEqual({ method: "POST", path: `${base}/annotations/t1/comments`, body: { body: "Yes, firm" } })
+  app.mockInput.pressKey("j")
+  app.mockInput.pressKey("x")
+  await Bun.sleep(60)
+  expect(app.server.writes[1]).toEqual({ method: "PATCH", path: `${base}/annotations/t2`, body: { status: "open" } })
+  app.mockInput.pressEscape()
+  await Bun.sleep(40)
+  text = await app.frame()
+  expect(text).toContain("Friday")
+  expect(text).not.toContain("Comments · ")
+})
