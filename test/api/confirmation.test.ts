@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { confirmationDetail, planKey, toInboxItem, verdictsDetail } from "../../src/api/endpoints/attention.ts"
+import { confirmationDetail, connectionDetail, planKey, toInboxItem, verdictsDetail } from "../../src/api/endpoints/attention.ts"
 
 const interaction = (payload: Record<string, unknown>) => ({ id: "i", kind: "request_checkbox_confirmation", payload })
 
@@ -68,4 +68,28 @@ test("budget alerts and join requests get their own kinds", () => {
   const join = toInboxItem({ ...base, sourceKind: "join_request", subject: { kind: "join_request", id: "j", title: "x", identifier: null, metadata: { requestType: "agent", adapterType: "claude_local" } } } as never)
   expect(join.kind).toBe("join")
   expect(join.summary).toBe("An agent asks to join the company (adapter claude_local)")
+})
+
+test("a secret binding needs a reason to reject, and shows why the agent asks", () => {
+  const d = confirmationDetail(
+    { id: "i", kind: "request_confirmation", payload: { prompt: "Bind secret?", rejectRequiresReason: true, rejectReasonLabel: "Why not?", secretProposal: { justification: "Needs the API key" } } },
+    null,
+  )
+  if (d.kind !== "confirmation") throw new Error(d.kind)
+  expect(d.rejectReason).toBe("Why not?")
+  expect(d.detailsMarkdown).toBe("**Why the agent asks:** Needs the API key")
+  expect(confirmationDetail(interaction({ prompt: "Sure?" }), null)).toMatchObject({ rejectReason: null })
+})
+
+test("a destructive tool action says so above its details", () => {
+  const d = confirmationDetail({ id: "i", kind: "request_confirmation", payload: { prompt: "Approve?", detailsMarkdown: "Deletes a repo", toolAction: { risk: "destructive" } } }, null)
+  expect(d.kind === "confirmation" && d.detailsMarkdown).toBe("**This tool action is destructive.**\n\nDeletes a repo")
+})
+
+test("a connection request names the service, and the access asked for", () => {
+  const ask = (extra: Record<string, unknown>) => ({ id: "i", kind: "connection_intent", payload: { serviceName: "GitHub", requestingAgentName: "Ada", ...extra } })
+  expect(connectionDetail(ask({}))).toEqual({ kind: "connection", summary: "Ada needs GitHub connected to continue.", service: "GitHub" })
+  expect(connectionDetail(ask({ accessRequest: { connectionName: "Work GitHub", tools: [{ toolName: "create_issue" }] } }))).toMatchObject({
+    summary: "Ada asks for access to Work GitHub (create_issue).",
+  })
 })

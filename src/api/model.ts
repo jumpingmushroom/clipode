@@ -67,7 +67,7 @@ export type ItemDetail =
   /** `context`: what the agent wrote alongside the question, from the comments named in originCommentIds. */
   | { kind: "question"; questions: Question[]; context: string | null }
   /** `plan` is the plan document's text when the confirmation approves a plan. `checks` are the boxes of a checkbox confirmation, ticked from `ticked`; accepting sends the ticked ones. */
-  | { kind: "confirmation"; prompt: string; detailsMarkdown: string | null; plan?: string | null; acceptLabel: string; rejectLabel: string; checks?: Question; ticked?: string[]; checksField?: "selectedOptionIds" | "selectedClientKeys" }
+  | { kind: "confirmation"; prompt: string; detailsMarkdown: string | null; plan?: string | null; acceptLabel: string; rejectLabel: string; checks?: Question; ticked?: string[]; checksField?: "selectedOptionIds" | "selectedClientKeys"; rejectReason?: string | null }
   /**
    * A verdict per item (approve, reject, defer). Each item is a single-choice question whose options are the verdicts;
    * `done` holds items already decided, which the server keeps, so verdicts can be sent a few at a time.
@@ -75,6 +75,8 @@ export type ItemDetail =
   | { kind: "verdicts"; prompt: string; detailsMarkdown: string | null; items: Question[]; reasonOn: string[]; done: { label: string; verdict: string; reason: string | null }[] }
   | { kind: "budget"; observed: number; limit: number; hard: boolean }
   | { kind: "join"; summary: string }
+  /** An agent asks for an outside service (a sign-in or access grant). Only declining is done here. */
+  | { kind: "connection"; summary: string; service: string }
   | { kind: "approval"; summary: string; identifier: string | null; comments: ApprovalComment[] }
   /** An agent's decision: choosing an option runs its effects (comment, create, reassign, cancel tasks). */
   | { kind: "decision"; body: string; options: DecisionOption[]; inputs: DecisionInput[] }

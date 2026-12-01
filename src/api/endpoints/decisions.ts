@@ -41,6 +41,11 @@ export function rejectConfirmation(client: Client, issueId: string, interactionI
   return client.post(interaction(issueId, interactionId, "reject"), reason ? { reason } : {})
 }
 
+/** Declines an agent's request to connect an outside service; connecting it is left to the web UI. */
+export function declineConnection(client: Client, interactionId: string, reason?: string) {
+  return client.post(`/api/connection-intents/${id(interactionId)}/decline`, reason ? { reason } : {})
+}
+
 export type ApprovalDecision = "approve" | "reject" | "request-revision"
 
 export function decideApproval(client: Client, approvalId: string, decision: ApprovalDecision, note?: string) {

@@ -5,6 +5,7 @@ import {
   approvalDetail,
   blockedDetail,
   confirmationDetail,
+  connectionDetail,
   decisionDetail,
   getInbox,
   dismissItem,
@@ -28,6 +29,7 @@ import {
   decideDecision,
   decideJoin,
   decideStalledReview,
+  declineConnection,
   dismissDecision,
   rejectConfirmation,
   resolveBudget,
@@ -82,6 +84,8 @@ export function createAttentionStore(session: Session, companyId: string) {
       }
       case "confirmation": {
         const interaction = item.issueId ? (await forIssue(item.issueId)).find((i) => i.id === item.subjectId) : undefined
+        // The feed shows a connection request as a plain confirmation, but it has its own routes.
+        if (interaction?.kind === "connection_intent") return connectionDetail(interaction)
         const key = planKey(interaction)
         // shortcut: shows the plan's latest revision; if it changed since the request, the server refuses the accept as stale.
         const plan = key && item.issueId ? await getDocument(client, item.issueId, key).then((d) => d.body, () => null) : null
@@ -152,6 +156,9 @@ export function createAttentionStore(session: Session, companyId: string) {
     },
     reject(item: InboxItem, reason?: string) {
       return this.act(item, () => rejectConfirmation(session.client(), item.issueId!, item.subjectId, reason))
+    },
+    declineConnection(item: InboxItem, reason?: string) {
+      return this.act(item, () => declineConnection(session.client(), item.subjectId, reason))
     },
     review(item: InboxItem, action: ReviewDecision, note?: string) {
       return this.act(item, () => decideStalledReview(session.client(), item.issueId!, action, note))

@@ -191,13 +191,23 @@ export function confirmationDetail(interaction: Interaction | undefined, fallbac
   const p = (interaction?.payload ?? {}) as Record<string, unknown>
   const s = (v: unknown, d: string) => (typeof v === "string" && v ? v : d)
   const options = Array.isArray(p.options) ? (p.options as { id?: string; label?: string; description?: string }[]).filter((o) => o.id && o.label) : null
+  // Governed actions: a secret binding carries the agent's reason, a tool action its risk.
+  const secret = p.secretProposal as { justification?: string } | undefined
+  const tool = p.toolAction as { risk?: string } | undefined
+  const details = [
+    tool?.risk === "destructive" && "**This tool action is destructive.**",
+    typeof p.detailsMarkdown === "string" && p.detailsMarkdown,
+    secret?.justification && `**Why the agent asks:** ${secret.justification}`,
+  ].filter(Boolean)
   return {
     kind: "confirmation",
     prompt: s(p.prompt, fallbackPrompt ?? ""),
-    detailsMarkdown: typeof p.detailsMarkdown === "string" ? p.detailsMarkdown : null,
+    detailsMarkdown: details.length ? details.join("\n\n") : null,
     plan,
     acceptLabel: s(p.acceptLabel, "Accept"),
     rejectLabel: s(p.rejectLabel, "Reject"),
+    // The server refuses a rejection without a reason when the request says so.
+    rejectReason: p.rejectRequiresReason === true ? s(p.rejectReasonLabel, "Why?") : null,
     ...(options && {
       checks: {
         id: "checks",
@@ -211,6 +221,17 @@ export function confirmationDetail(interaction: Interaction | undefined, fallbac
       checksField: "selectedOptionIds" as const,
     }),
   }
+}
+
+/** An agent's request to connect an outside service, from its interaction's payload. */
+export function connectionDetail(interaction: Interaction): ItemDetail {
+  const p = interaction.payload as { serviceName?: string; requestingAgentName?: string; accessRequest?: { connectionName?: string; tools?: { toolName: string }[] } }
+  const service = p.serviceName ?? "an outside service"
+  const tools = p.accessRequest?.tools?.map((t) => t.toolName) ?? []
+  const summary = p.accessRequest
+    ? `${p.requestingAgentName ?? "An agent"} asks for access to ${p.accessRequest.connectionName ?? service}${tools.length ? ` (${tools.join(", ")})` : ""}.`
+    : `${p.requestingAgentName ?? "An agent"} needs ${service} connected to continue.`
+  return { kind: "connection", summary, service }
 }
 
 type WireApprovalComment = { id: string; authorAgentId: string | null; body: string; createdAt: string }

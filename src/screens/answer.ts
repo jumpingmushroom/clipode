@@ -14,6 +14,7 @@ export type Choice =
   | { kind: "recovery"; outcome: RecoveryOutcome; label: string }
   | { kind: "budget-raise" | "budget-keep"; label: string }
   | { kind: "join"; decision: "approve" | "reject"; label: string }
+  | { kind: "connection-decline"; label: string }
 
 /** An option's label with what choosing it does, so effects are never a surprise. */
 const optionLabel = (o: DecisionOption) =>
@@ -40,6 +41,7 @@ export function choicesFor(detail: ItemDetail): Choice[] {
       { kind: "join", decision: "reject", label: "Reject" },
     ]
   }
+  if (detail.kind === "connection") return [{ kind: "connection-decline", label: "Decline the request" }]
   if (detail.kind === "confirmation") {
     return [
       ...(detail.checks?.options.map((o): Choice => ({ kind: "option", questionId: detail.checks!.id, optionId: o.id, label: o.label })) ?? []),

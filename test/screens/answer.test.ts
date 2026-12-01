@@ -12,6 +12,7 @@ test("choices cover every option, the written answer, and the decision verbs", (
   expect(choicesFor({ kind: "confirmation", prompt: "", detailsMarkdown: null, acceptLabel: "Save", rejectLabel: "Skip", checks }).map((c) => c.label)).toEqual(["Mon", "Tue", "Save", "Skip"])
   expect(choicesFor({ kind: "budget", observed: 1, limit: 2, hard: true }).map((c) => c.kind)).toEqual(["budget-raise", "budget-keep"])
   expect(choicesFor({ kind: "join", summary: "" }).map((c) => c.kind === "join" && c.decision)).toEqual(["approve", "reject"])
+  expect(choicesFor({ kind: "connection", summary: "", service: "GitHub" }).map((c) => c.kind)).toEqual(["connection-decline"])
   expect(choicesFor({ kind: "approval", summary: "", identifier: null, comments: [] }).map((c) => (c.kind === "approval" ? c.decision : c.kind))).toEqual(["approve", "reject", "request-revision", "approval-comment"])
   expect(choicesFor({ kind: "review", stalled: true, whyNow: "" }).map((c) => c.kind === "review" && c.action)).toEqual(["approve", "request_changes", "send_back"])
   expect(choicesFor({ kind: "review", stalled: false, whyNow: "" })).toEqual([])

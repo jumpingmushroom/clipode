@@ -125,8 +125,16 @@ export function ItemScreen(props: { id: string; version: string; sidebar: boolea
     }
     // Rejections and approval decisions are confirmed: the prompt shows what is sent and takes an optional reason.
     if (choice.kind === "reject") {
-      const reason = await note("reject", `Reject: ${choice.label}`, "Optional reason, then enter to send")
-      if (reason !== null) void send("Rejected", (it) => company.attention.reject(it, reason || undefined), "reject")
+      const required = d?.kind === "confirmation" ? d.rejectReason : null
+      const reason = await note("reject", `Reject: ${choice.label}`, required ? `${required} Required` : "Optional reason, then enter to send")
+      if (reason === null) return
+      if (required && !reason.trim()) return toast.show("This rejection needs a reason", "warning")
+      void send("Rejected", (it) => company.attention.reject(it, reason.trim() || undefined), "reject")
+      return
+    }
+    if (choice.kind === "connection-decline") {
+      const reason = await note("decline", choice.label, "Optional reason, then enter to send")
+      if (reason !== null) void send("Connection request declined", (it) => company.attention.declineConnection(it, reason.trim() || undefined), "decline")
       return
     }
     if (choice.kind === "review") {
@@ -482,6 +490,19 @@ function Body(props: { item: InboxItem; detail: ItemDetail } & Pick) {
         {(j: Accessor<Extract<ItemDetail, { kind: "join" }>>) => (
           <box flexDirection="column">
             <text fg={theme().text}>{j().summary}.</text>
+            <Section title="Answer" />
+            <Options {...pick()} show={all()} />
+            <Show when={!props.choices.length}>
+              <NotYet />
+            </Show>
+          </box>
+        )}
+      </Match>
+      <Match when={d().kind === "connection" && d()}>
+        {(c: Accessor<Extract<ItemDetail, { kind: "connection" }>>) => (
+          <box flexDirection="column">
+            <text fg={theme().text}>{c().summary}</text>
+            <text fg={theme().muted}>Connecting {c().service} needs a sign-in there, so it is done in the web UI.</text>
             <Section title="Answer" />
             <Options {...pick()} show={all()} />
             <Show when={!props.choices.length}>
