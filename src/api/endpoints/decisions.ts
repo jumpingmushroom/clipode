@@ -9,8 +9,9 @@ export function answerQuestions(client: Client, issueId: string, interactionId: 
   return client.post(interaction(issueId, interactionId, "respond"), { answers })
 }
 
-export function acceptConfirmation(client: Client, issueId: string, interactionId: string) {
-  return client.post(interaction(issueId, interactionId, "accept"), {})
+/** A checkbox confirmation sends the ticked option ids; without them the server would tick its defaults. */
+export function acceptConfirmation(client: Client, issueId: string, interactionId: string, selectedOptionIds?: string[]) {
+  return client.post(interaction(issueId, interactionId, "accept"), selectedOptionIds ? { selectedOptionIds } : {})
 }
 
 export function rejectConfirmation(client: Client, issueId: string, interactionId: string, reason?: string) {

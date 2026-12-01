@@ -121,8 +121,8 @@ export function createAttentionStore(session: Session, companyId: string) {
     answer(item: InboxItem, answers: Answer[]) {
       return this.act(item, () => answerQuestions(session.client(), item.issueId!, item.subjectId, answers))
     },
-    accept(item: InboxItem) {
-      return this.act(item, () => acceptConfirmation(session.client(), item.issueId!, item.subjectId))
+    accept(item: InboxItem, selectedOptionIds?: string[]) {
+      return this.act(item, () => acceptConfirmation(session.client(), item.issueId!, item.subjectId, selectedOptionIds))
     },
     reject(item: InboxItem, reason?: string) {
       return this.act(item, () => rejectConfirmation(session.client(), item.issueId!, item.subjectId, reason))

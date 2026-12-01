@@ -21,6 +21,7 @@ function kindOf(item: AttentionItem): ItemKind {
     case "questions":
       return "question"
     case "confirmation":
+    case "checkbox_confirmation":
       return "confirmation"
     case "approval":
       return "approval"
@@ -121,12 +122,24 @@ export function questionDetail(interaction: Interaction | undefined, context: st
 export function confirmationDetail(interaction: Interaction | undefined, fallbackPrompt: string | null): ItemDetail {
   const p = (interaction?.payload ?? {}) as Record<string, unknown>
   const s = (v: unknown, d: string) => (typeof v === "string" && v ? v : d)
+  const options = Array.isArray(p.options) ? (p.options as { id?: string; label?: string; description?: string }[]).filter((o) => o.id && o.label) : null
   return {
     kind: "confirmation",
     prompt: s(p.prompt, fallbackPrompt ?? ""),
     detailsMarkdown: typeof p.detailsMarkdown === "string" ? p.detailsMarkdown : null,
     acceptLabel: s(p.acceptLabel, "Accept"),
     rejectLabel: s(p.rejectLabel, "Reject"),
+    ...(options && {
+      checks: {
+        id: "checks",
+        prompt: "",
+        options: options.map((o) => ({ id: o.id!, label: o.description ? `${o.label}: ${o.description}` : o.label! })),
+        multiple: true,
+        allowOther: false,
+        required: false,
+      },
+      ticked: Array.isArray(p.defaultSelectedOptionIds) ? (p.defaultSelectedOptionIds as string[]) : [],
+    }),
   }
 }
 

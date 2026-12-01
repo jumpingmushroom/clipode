@@ -27,6 +27,7 @@ export function choicesFor(detail: ItemDetail): Choice[] {
   }
   if (detail.kind === "confirmation") {
     return [
+      ...(detail.checks?.options.map((o): Choice => ({ kind: "option", questionId: detail.checks!.id, optionId: o.id, label: o.label })) ?? []),
       { kind: "accept", label: detail.acceptLabel },
       { kind: "reject", label: detail.rejectLabel },
     ]

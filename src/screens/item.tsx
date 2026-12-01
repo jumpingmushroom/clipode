@@ -51,6 +51,15 @@ export function ItemScreen(props: { id: string; version: string; sidebar: boolea
     const d = detail()
     return d?.kind === "question" ? d.questions : []
   }
+  const checks = () => {
+    const d = detail()
+    return d?.kind === "confirmation" ? d.checks : undefined
+  }
+  // A checkbox confirmation starts with the boxes the agent ticked.
+  createEffect(() => {
+    const d = detail()
+    if (d?.kind === "confirmation" && d.checks) untrack(() => setSelection((s) => (s[d.checks!.id] ? s : { ...s, [d.checks!.id]: { optionIds: d.ticked ?? [] } })))
+  })
 
   /** Asks for a reason or note, starting from what was typed last time for this item and choice. */
   const note = async (key: string, title: string, placeholder: string) => {
@@ -73,14 +82,17 @@ export function ItemScreen(props: { id: string; version: string; sidebar: boolea
   }
 
   const activate = async (choice: Choice) => {
-    const q = questions().find((x) => "questionId" in choice && x.id === choice.questionId)
+    const q = [...questions(), ...(checks() ? [checks()!] : [])].find((x) => "questionId" in choice && x.id === choice.questionId)
     if (choice.kind === "option" && q) return setSelection((s) => toggle(s, q, choice.optionId))
     if (choice.kind === "other" && q) {
       const text = await dialogs.prompt("Something else", "Your answer")
       if (text !== null) setSelection((s) => writeOther(s, q, text))
       return
     }
-    if (choice.kind === "accept") return send("Accepted", (it) => company.attention.accept(it))
+    if (choice.kind === "accept") {
+      const c = checks()
+      return send("Accepted", (it) => company.attention.accept(it, c && (selection()[c.id]?.optionIds ?? [])))
+    }
     // Rejections and approval decisions are confirmed: the prompt shows what is sent and takes an optional reason.
     if (choice.kind === "reject") {
       const reason = await note("reject", `Reject: ${choice.label}`, "Optional reason, then enter to send")
@@ -369,7 +381,7 @@ function Body(props: { item: InboxItem; detail: ItemDetail } & Pick) {
               <Markdown content={c().detailsMarkdown!} links={links} />
             </Show>
             <Section title="Answer" />
-            <Options {...pick()} show={all()} />
+            <Options {...pick()} show={all()} multiple={!!c().checks} />
             <Show when={!props.choices.length}>
               <NotYet />
             </Show>
