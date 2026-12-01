@@ -92,7 +92,7 @@ export function ItemScreen(props: { id: string; version: string; sidebar: boolea
     }
     if (choice.kind === "option" && q) return setSelection((s) => toggle(s, q, choice.optionId))
     if (choice.kind === "other" && q) {
-      const text = await dialogs.prompt("Something else", "Your answer")
+      const text = await dialogs.prompt(q.otherLabel ?? "Something else", "Your answer", selection()[q.id]?.otherText)
       if (text !== null) setSelection((s) => writeOther(s, q, text))
       return
     }

@@ -94,7 +94,7 @@ export function toInboxItem(item: AttentionItem): InboxItem {
 type Interaction = { id: string; kind: string; payload: Record<string, unknown>; originCommentIds?: string[]; sourceRunId?: string | null }
 type VerdictItemPayload = { id: string; label: string; description?: string | null; previewMarkdown?: string | null }
 type VerdictResult = { id: string; verdict: string; reason?: string }
-type QuestionPayload = { id?: string; prompt?: string; selectionMode?: string; allowOther?: boolean; required?: boolean; options?: { id?: string; label?: string }[] }
+type QuestionPayload = { id?: string; prompt?: string; selectionMode?: string; allowOther?: boolean; required?: boolean; options?: { id?: string; label?: string; freeText?: boolean }[] }
 
 /** Every interaction on a task. One request serves all inbox items on that task, so the store caches it. */
 export function getInteractions(client: Client, issueId: string): Promise<Interaction[]> {
@@ -123,14 +123,19 @@ export function questionDetail(interaction: Interaction | undefined, context: st
     kind: "question",
     context,
     questions: questions.map(
-      (q, i): Question => ({
-        id: q.id ?? String(i),
-        prompt: q.prompt ?? "",
-        options: (q.options ?? []).filter((o) => o.label).map((o, j) => ({ id: o.id ?? String(j), label: o.label! })),
-        multiple: q.selectionMode === "multi",
-        allowOther: q.allowOther === true,
-        required: q.required !== false,
-      }),
+      (q, i): Question => {
+        // A free-text option is the written answer, not a choice: picking it alone would send no text (SKO-383).
+        const text = (q.options ?? []).find((o) => o.freeText)
+        return {
+          id: q.id ?? String(i),
+          prompt: q.prompt ?? "",
+          options: (q.options ?? []).filter((o) => o.label && !o.freeText).map((o, j) => ({ id: o.id ?? String(j), label: o.label! })),
+          multiple: q.selectionMode === "multi",
+          allowOther: q.allowOther === true || !!text,
+          ...(text?.label ? { otherLabel: text.label } : {}),
+          required: q.required !== false,
+        }
+      },
     ),
   }
 }

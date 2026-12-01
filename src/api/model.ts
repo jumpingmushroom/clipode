@@ -57,6 +57,8 @@ export type Question = {
   options: { id: string; label: string }[]
   multiple: boolean
   allowOther: boolean
+  /** The written answer's label, when the agent named it ("Type an answer"). */
+  otherLabel?: string
   required: boolean
 }
 

@@ -93,3 +93,20 @@ test("a connection request names the service, and the access asked for", () => {
     summary: "Ada asks for access to Work GitHub (create_issue).",
   })
 })
+
+test("a free-text option is the written answer: no option is sent, only the text (SKO-383)", async () => {
+  const { questionDetail } = await import("../../src/api/endpoints/attention.ts")
+  const { choicesFor, toAnswers, writeOther, missing } = await import("../../src/screens/answer.ts")
+  const d = questionDetail({
+    id: "i",
+    kind: "ask_user_questions",
+    payload: { questions: [{ id: "heartbeat", prompt: "Did it ping?", selectionMode: "single", required: true, allowOther: true, options: [{ id: "paperclip_text_answer", label: "Type an answer", freeText: true }] }] },
+  })
+  if (d.kind !== "question") throw new Error(d.kind)
+  const q = d.questions[0]!
+  expect(q.options).toEqual([])
+  expect(choicesFor(d).map((c) => [c.kind, c.label])).toEqual([["other", "Type an answer"], ["withdraw", "Withdraw: close it unanswered, and the agent carries on"]])
+  expect(missing(d.questions, {})).toHaveLength(1)
+  const sel = writeOther({}, q, "Yes, at 12:07 and 12:10")
+  expect(toAnswers(d.questions, sel)).toEqual([{ questionId: "heartbeat", optionIds: [], otherText: "Yes, at 12:07 and 12:10" }])
+})

@@ -34,7 +34,7 @@ function baseChoices(detail: ItemDetail): Choice[] {
   if (detail.kind === "question") {
     return detail.questions.flatMap((q): Choice[] => [
       ...q.options.map((o): Choice => ({ kind: "option", questionId: q.id, optionId: o.id, label: o.label })),
-      ...(q.allowOther ? [{ kind: "other" as const, questionId: q.id, label: "Something else, with a written reply" }] : []),
+      ...(q.allowOther ? [{ kind: "other" as const, questionId: q.id, label: q.otherLabel ?? "Something else, with a written reply" }] : []),
     ])
   }
   if (detail.kind === "verdicts") return detail.items.flatMap((q) => q.options.map((o): Choice => ({ kind: "option", questionId: q.id, optionId: o.id, label: o.label })))

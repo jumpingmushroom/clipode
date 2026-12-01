@@ -50,7 +50,7 @@ Phase 2 makes clipode read and write, and ships as version 1.0. Decided on 2026-
 
 | Action | Route at `2026.1117.0` | Body |
 | --- | --- | --- |
-| Answer an agent's questions | `POST /api/issues/{id}/interactions/{interactionId}/respond` | `answers: [{ questionId, optionIds, otherText? }]`, `summaryMarkdown?` |
+| Answer an agent's questions | `POST /api/issues/{id}/interactions/{interactionId}/respond` | `answers: [{ questionId, optionIds, otherText? }]`, `summaryMarkdown?`. An option with `freeText: true` ("Type an answer") is the question's text field, not a choice: since 1.38.1 it opens the written answer and sends `optionIds: []` with the text, as the web UI does. Before, picking it sent the option alone, which the server accepted as an empty answer (SKO-383, 2026-12-01) |
 | Accept a confirmation | `POST …/interactions/{interactionId}/accept` | `selectedOptionIds?` (checkbox confirmation), `selectedClientKeys?` (suggested tasks, at least one) |
 | Give item verdicts | `POST …/interactions/{interactionId}/verdicts` | `verdicts: [{ id, verdict: "approve" \| "reject" \| "defer", reason? }]`; some items at a time is fine, the server keeps earlier verdicts |
 | Settle a budget alert | `POST /api/companies/{companyId}/budget-incidents/{incidentId}/resolve` | `action: "raise_budget_and_resume" \| "keep_paused"`, `amount` (the new limit in cents, above the spend; required to raise), `decisionNote?` |

@@ -13,7 +13,7 @@ const CONFIRMATION = feed.items.find((i) => i.detail.kind === "confirmation")!
 const QUESTION = feed.items.find((i) => i.detail.kind === "questions" && i.id === "id-26")!
 const writesTo = (suffix: string) => app!.server.writes.filter((w) => w.path.endsWith(suffix))
 
-test("a question: j/k choose, enter selects, ctrl+s sends the answer with question and option ids", async () => {
+test("a question whose option is the agent's text field: enter asks for the text, ctrl+s sends it, with no option", async () => {
   app = await startApp({ route: { name: "item", id: QUESTION.id } })
   let text = await app.frame()
   expect(text).toMatch(/\( \) example label/)
@@ -22,15 +22,17 @@ test("a question: j/k choose, enter selects, ctrl+s sends the answer with questi
   expect(await app.frame()).toContain("Answer every question first")
   expect(app.server.writes).toHaveLength(0)
   app.mockInput.pressEnter()
+  await app.frame()
+  await app.mockInput.typeText("Yes, it pinged")
+  app.mockInput.pressEnter()
   text = await app.frame()
-  expect(text).toMatch(/\(•\) example label/)
+  expect(text).toContain("Yes, it pinged")
   app.mockInput.pressKey("s", { ctrl: true })
   await Bun.sleep(50)
   text = await app.frame()
   const [write] = writesTo("/respond")
-  expect(write?.method).toBe("POST")
-  expect(write?.body).toMatchObject({ answers: [{ questionId: expect.any(String), optionIds: [expect.any(String)] }] })
   expect(write?.path).toContain(`/interactions/${QUESTION.subject.id}/respond`)
+  expect(write?.body).toMatchObject({ answers: [{ questionId: expect.any(String), optionIds: [], otherText: "Yes, it pinged" }] })
   expect(text).toContain("Answer sent")
 })
 
