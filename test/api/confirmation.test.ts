@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { confirmationDetail } from "../../src/api/endpoints/attention.ts"
+import { confirmationDetail, planKey } from "../../src/api/endpoints/attention.ts"
 
 const interaction = (payload: Record<string, unknown>) => ({ id: "i", kind: "request_checkbox_confirmation", payload })
 
@@ -23,4 +23,13 @@ test("a checkbox confirmation carries its boxes, with descriptions, and the tick
 test("a plain confirmation has no boxes", () => {
   const d = confirmationDetail(interaction({ prompt: "Sure?" }), null)
   expect(d.kind === "confirmation" && d.checks).toBeUndefined()
+})
+
+test("a confirmation targeting the plan document is a plan approval", () => {
+  const target = (t: unknown) => ({ id: "i", kind: "request_confirmation", payload: { prompt: "Approve?", target: t } })
+  expect(planKey(target({ type: "issue_document", key: "plan", revisionId: "r" }))).toBe("plan")
+  expect(planKey(target({ type: "issue_document", key: "notes", revisionId: "r" }))).toBeNull()
+  expect(planKey(target(null))).toBeNull()
+  const d = confirmationDetail(target({ type: "issue_document", key: "plan" }), null, "# Plan")
+  expect(d.kind === "confirmation" && d.plan).toBe("# Plan")
 })

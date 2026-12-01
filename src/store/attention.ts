@@ -10,6 +10,7 @@ import {
   dismissItem,
   getInteractions,
   questionContext,
+  planKey,
   questionDetail,
   restoreItem,
   snoozeItem,
@@ -17,6 +18,7 @@ import {
 } from "../api/endpoints/attention.ts"
 import type { Answer, InboxItem, ItemDetail } from "../api/model.ts"
 import { clearAgentError, retryRun } from "../api/endpoints/agents.ts"
+import { getDocument } from "../api/endpoints/issues.ts"
 import {
   acceptConfirmation,
   answerQuestions,
@@ -72,8 +74,13 @@ export function createAttentionStore(session: Session, companyId: string) {
         const context = item.issueId ? await questionContext(client, item.issueId, interaction).catch(() => null) : null
         return questionDetail(interaction, context)
       }
-      case "confirmation":
-        return confirmationDetail(item.issueId ? (await forIssue(item.issueId)).find((i) => i.id === item.subjectId) : undefined, item.summary)
+      case "confirmation": {
+        const interaction = item.issueId ? (await forIssue(item.issueId)).find((i) => i.id === item.subjectId) : undefined
+        const key = planKey(interaction)
+        // shortcut: shows the plan's latest revision; if it changed since the request, the server refuses the accept as stale.
+        const plan = key && item.issueId ? await getDocument(client, item.issueId, key).then((d) => d.body, () => null) : null
+        return confirmationDetail(interaction, item.summary, plan)
+      }
       case "approval":
         return approvalDetail(client, item.subjectId)
       case "decision":

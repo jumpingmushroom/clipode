@@ -62,8 +62,8 @@ export type Answer = { questionId: string; optionIds: string[]; otherText?: stri
 export type ItemDetail =
   /** `context`: what the agent wrote alongside the question, from the comments named in originCommentIds. */
   | { kind: "question"; questions: Question[]; context: string | null }
-  /** `checks` are the boxes of a checkbox confirmation, ticked from `ticked`; accepting sends the ticked ones. */
-  | { kind: "confirmation"; prompt: string; detailsMarkdown: string | null; acceptLabel: string; rejectLabel: string; checks?: Question; ticked?: string[] }
+  /** `plan` is the plan document's text when the confirmation approves a plan. `checks` are the boxes of a checkbox confirmation, ticked from `ticked`; accepting sends the ticked ones. */
+  | { kind: "confirmation"; prompt: string; detailsMarkdown: string | null; plan?: string | null; acceptLabel: string; rejectLabel: string; checks?: Question; ticked?: string[] }
   | { kind: "approval"; summary: string; identifier: string | null; comments: ApprovalComment[] }
   /** An agent's decision: choosing an option runs its effects (comment, create, reassign, cancel tasks). */
   | { kind: "decision"; body: string; options: DecisionOption[]; inputs: DecisionInput[] }

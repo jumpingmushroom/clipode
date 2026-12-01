@@ -376,6 +376,10 @@ function Body(props: { item: InboxItem; detail: ItemDetail } & Pick) {
         {(c: Accessor<Extract<ItemDetail, { kind: "confirmation" }>>) => (
           <box flexDirection="column">
             <Markdown content={c().prompt} links={links} />
+            <Show when={c().plan}>
+              <Section title="Plan" />
+              <Markdown content={c().plan!} links={links} />
+            </Show>
             <Show when={c().detailsMarkdown}>
               <Section title="Details" />
               <Markdown content={c().detailsMarkdown!} links={links} />

@@ -22,6 +22,7 @@ function kindOf(item: AttentionItem): ItemKind {
       return "question"
     case "confirmation":
     case "checkbox_confirmation":
+    case "plan_approval":
       return "confirmation"
     case "approval":
       return "approval"
@@ -119,7 +120,13 @@ export function questionDetail(interaction: Interaction | undefined, context: st
   }
 }
 
-export function confirmationDetail(interaction: Interaction | undefined, fallbackPrompt: string | null): ItemDetail {
+/** The document a plan approval asks about: the task's `plan` document, or null for any other confirmation. */
+export function planKey(interaction: Interaction | undefined): string | null {
+  const t = interaction?.payload.target as { type?: string; key?: string } | null | undefined
+  return t?.type === "issue_document" && t.key === "plan" ? t.key : null
+}
+
+export function confirmationDetail(interaction: Interaction | undefined, fallbackPrompt: string | null, plan: string | null = null): ItemDetail {
   const p = (interaction?.payload ?? {}) as Record<string, unknown>
   const s = (v: unknown, d: string) => (typeof v === "string" && v ? v : d)
   const options = Array.isArray(p.options) ? (p.options as { id?: string; label?: string; description?: string }[]).filter((o) => o.id && o.label) : null
@@ -127,6 +134,7 @@ export function confirmationDetail(interaction: Interaction | undefined, fallbac
     kind: "confirmation",
     prompt: s(p.prompt, fallbackPrompt ?? ""),
     detailsMarkdown: typeof p.detailsMarkdown === "string" ? p.detailsMarkdown : null,
+    plan,
     acceptLabel: s(p.acceptLabel, "Accept"),
     rejectLabel: s(p.rejectLabel, "Reject"),
     ...(options && {
