@@ -650,6 +650,13 @@ Agent controls (1.36), asked for on 2026-12-01. Three more keys on Agents (the s
 
 `POST /api/agents/{id}/heartbeat/invoke` is a legacy form of the wakeup `w` already sends, so it is not used. Verified in the scratch company on 2026-12-01: a $1 budget set and removed, a session reset, and a throwaway agent created for the purpose terminated.
 
+Audit feed (1.37), asked for on 2026-12-01; the user chose to fold it into Activity rather than a screen of its own. `GET /api/companies/{companyId}/audit/agent-actions` reads the same activity log as `/activity`, with cursor paging (`limit` up to 200, `nextCursor`) and server-side filters; `actorScope=all` includes people and the system. Each item is an activity entry plus `runId` and `entity.issue` (id, identifier, title), which names the task when the details do not.
+
+- Older entries: reaching the end of Activity reads the audit feed below the oldest entry already shown (`to`, which is inclusive, so the repeated entry is dropped), then by cursor. Probed on 2026-12-01: `/activity?limit=300` covered about two hours of SKO; the audit feed held more than 6,000 agent actions and the next page joined on with no overlap.
+- Filters: `f` narrows Activity to an agent (`agentId`, what it did) or a kind of action (`action`, a prefix: comments, requests and answers, task changes, approvals, agents, runs, routines). `a` on an agent or a run opens Activity filtered to it (`agentId` or `runId`). The filter is part of the route, so `esc` shows everything again; the title names it ("Activity · Network engineer").
+- A short list (bookkeeping hidden, or a narrow filter) loads up to five pages by itself; after that, `j` on the last rows loads more. The line under the list says whether more is loading or the start of the activity is reached. The sidebar adds the run an entry came from.
+- Left out: the CSV export (`…/agent-actions.csv`), date ranges, and filtering by person (`responsibleUserId`).
+
 ## Risks and open questions
 
 | Risk | Effect | Mitigation |

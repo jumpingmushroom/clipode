@@ -2,7 +2,7 @@
 import type { ActivityEvent } from "@paperclipai/shared"
 import { activityVerb, isMinor } from "../activity-format.ts"
 import type { Client } from "../client.ts"
-import type { ActivityEntry } from "../model.ts"
+import type { ActivityEntry, AuditFilter } from "../model.ts"
 
 /** Bookkeeping makes up most entries, so ask for more than the server's default of 100 (its most is 500). */
 export const ACTIVITY_LIMIT = 300
@@ -35,5 +35,35 @@ export function toEntry(e: ActivityEvent): ActivityEntry {
     target,
     minor: isMinor(e.action),
     action: e.action,
+    runId: (e as { runId?: string | null }).runId ?? null,
+  }
+}
+
+/** The most the audit route sends at once. */
+export const AUDIT_PAGE = 200
+
+type WireAudit = ActivityEvent & { runId?: string | null; entity?: { issue?: { id: string; identifier: string | null; title: string } | null } | null }
+
+/**
+ * One page of the audit feed: every actor's entries (`actorScope=all`), newest first, narrowed by the filter. `before`
+ * starts below an entry already shown (the server's `to`, inclusive, so that entry comes again and is dropped by the
+ * caller); `cursor` continues a page. The task the server attaches fills in what the details leave out.
+ */
+export async function listAudit(client: Client, companyId: string, filter: AuditFilter, page: { cursor?: string; before?: string } = {}): Promise<{ entries: ActivityEntry[]; next: string | null }> {
+  const body = await client.get<{ items: WireAudit[]; nextCursor: string | null }>(`/api/companies/${encodeURIComponent(companyId)}/audit/agent-actions`, {
+    actorScope: "all",
+    ...filter,
+    limit: AUDIT_PAGE,
+    cursor: page.cursor,
+    to: page.cursor ? undefined : page.before,
+  })
+  return {
+    entries: body.items.map((e) => {
+      const entry = toEntry(e)
+      const issue = e.entity?.issue
+      if (!issue) return entry
+      return { ...entry, subject: entry.subject ?? [issue.identifier, issue.title].filter(Boolean).join(" "), target: entry.target ?? { kind: "task", id: issue.id } }
+    }),
+    next: body.nextCursor,
   }
 }

@@ -48,7 +48,10 @@ export function AgentScreen(props: { id: string; version: string; sidebar: boole
     const run = runs.data[index()]
     if (run) route.navigate({ name: "run", id: run.id })
   }
-  useCommands(() => [{ name: "agent.instructions", title: "Read agent instructions", category: "Agent", keys: "i", run: () => route.navigate({ name: "instructions", agentId: props.id }) }])
+  useCommands(() => [
+    { name: "agent.instructions", title: "Read agent instructions", category: "Agent", keys: "i", run: () => route.navigate({ name: "instructions", agentId: props.id }) },
+    { name: "agent.activity", title: "What this agent did (activity)", category: "Agent", keys: "a", run: () => route.navigate({ name: "activity", filter: { agentId: props.id } }) },
+  ])
   useBindings(() => ({
     mode: "base",
     bindings: [
@@ -66,7 +69,7 @@ export function AgentScreen(props: { id: string; version: string; sidebar: boole
       badge={company.attention.badge()}
       showSidebar={props.sidebar}
       sidebar={<Show when={agent()}>{(a: () => AgentSummary) => <AgentSidebar agent={a()} now={now()} />}</Show>}
-      hints={[["esc", "back"], ["j/k", "move"], ["enter", "open run"], ["i", "instructions"], ...agentHints(session.client().writes, agent()), ["ctrl+p", "commands"]]}
+      hints={[["esc", "back"], ["j/k", "move"], ["enter", "open run"], ["i", "instructions"], ["a", "activity"], ...agentHints(session.client().writes, agent()), ["ctrl+p", "commands"]]}
       narrowHints={[["esc", "back"], ["enter", "open run"]]}
       version={props.version}
     >

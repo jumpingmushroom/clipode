@@ -68,7 +68,10 @@ export function RunScreen(props: { id: string; version: string; sidebar: boolean
         (err) => toast.error(err),
       )
     })
-  useCommands(() => (session.client().writes && transcript.live() ? [{ name: "run.cancel", title: "Cancel run", category: "Run", keys: "x", run: cancel }] : []))
+  useCommands(() => [
+    ...(session.client().writes && transcript.live() ? [{ name: "run.cancel", title: "Cancel run", category: "Run", keys: "x", run: cancel }] : []),
+    { name: "run.activity", title: "What this run did (activity)", category: "Run", keys: "a", run: () => route.navigate({ name: "activity", filter: { runId: props.id } }) },
+  ])
   const agent = () => company.agents.byId(run()?.agentId)
   const task = () => company.issues.byId(run()?.issueId)
   const items = createMemo(() => transcript.items().filter((i) => system() || i.kind !== "system"))
@@ -120,7 +123,7 @@ export function RunScreen(props: { id: string; version: string; sidebar: boolean
       badge={company.attention.badge()}
       showSidebar={props.sidebar}
       sidebar={<RunSidebar runId={props.id} model={model()} duration={duration()} cost={cost()} tools={tools()} result={result()} />}
-      hints={[["esc", "back"], ["j/k", "scroll"], ["G", "follow"], ["t", "thinking"], ["e", "tools"], ["s", "status"], ...(transcript.live() && session.client().writes ? ([["x", "cancel run"]] as [string, string][]) : [])]}
+      hints={[["esc", "back"], ["j/k", "scroll"], ["G", "follow"], ["t", "thinking"], ["e", "tools"], ["s", "status"], ...(transcript.live() && session.client().writes ? ([["x", "cancel run"]] as [string, string][]) : []), ["a", "activity"]]}
       narrowHints={[["esc", "back"], ["j/k", "scroll"], ["t", "think"], ["e", "tools"]]}
       version={props.version}
     >

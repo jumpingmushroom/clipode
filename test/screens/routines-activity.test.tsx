@@ -59,3 +59,90 @@ test("g h shows activity without bookkeeping; a shows all; you are named", async
   text = await app.frame()
   expect(text.split("\n")[0]).toContain("Task · ")
 })
+
+const audit = (id: string, createdAt: string, extra: Record<string, unknown> = {}) => ({
+  id, actorType: "agent", actorId: agents[0]!.id, action: "issue.comment_added", entityType: "issue", entityId: THREAD_ID, agentId: agents[0]!.id, runId: "run-12345678", details: {}, createdAt, entity: { issue: { id: THREAD_ID, identifier: "DEMO-7", title: "Older work" } }, ...extra,
+})
+
+test("the end of the list loads older activity from the audit feed, below the oldest entry already shown", async () => {
+  const asked: URLSearchParams[] = []
+  app = await startApp({
+    route: { name: "activity" },
+    before: (s) => {
+      s.set(`/api/companies/${COMPANY_ID}/activity`, activity)
+      s.set(`/api/companies/${COMPANY_ID}/audit/agent-actions`, (url: URL) => {
+        asked.push(url.searchParams)
+        // The server's `to` is inclusive, so the oldest shown entry comes again and must not show twice.
+        return { items: [audit("f59", "2026-01-01T00:00:00.000Z"), audit("old1", "2025-12-30T00:00:00.000Z")], nextCursor: null }
+      })
+    },
+  })
+  await app.frame()
+  for (let i = 0; i < 70; i++) app.mockInput.pressKey("j")
+  await Bun.sleep(80)
+  // The page arrives below the selected row; move onto it.
+  for (let i = 0; i < 3; i++) app.mockInput.pressKey("j")
+  const text = await app.frame()
+  expect(asked[0]?.get("actorScope")).toBe("all")
+  expect(asked[0]?.get("to")).toBe("2026-01-01T00:00:00.000Z")
+  expect(asked[0]?.get("cursor")).toBeNull()
+  expect(text).toMatch(/Activity {2}63/)
+  expect(text).toContain("commented on DEMO-7 Older work")
+  expect(text).toContain("the start of the activity")
+  expect(text).toMatch(/Run\s+run-1234/)
+})
+
+test("a on an agent opens its activity from the audit feed; esc shows everything again", async () => {
+  const asked: URLSearchParams[] = []
+  app = await startApp({
+    route: { name: "agent", id: agents[0]!.id },
+    before: (s) => {
+      s.set(`/api/companies/${COMPANY_ID}/activity`, activity)
+      s.set(`/api/companies/${COMPANY_ID}/audit/agent-actions`, (url: URL) => {
+        asked.push(url.searchParams)
+        return url.searchParams.get("cursor")
+          ? { items: [audit("a3", "2026-11-18T00:00:00.000Z")], nextCursor: null }
+          : { items: [audit("a1", "2026-11-20T00:00:00.000Z"), audit("a2", "2026-11-19T00:00:00.000Z")], nextCursor: "c2" }
+      })
+    },
+  })
+  await app.frame()
+  app.mockInput.pressKey("a")
+  await Bun.sleep(100)
+  let text = await app.frame()
+  expect(text.split("\n")[0]).toContain("Activity · example name")
+  expect(asked[0]?.get("agentId")).toBe(agents[0]!.id)
+  expect(asked[0]?.get("to")).toBeNull()
+  // A short list fills itself from the next page, by cursor.
+  expect(asked[1]?.get("cursor")).toBe("c2")
+  expect(text).toMatch(/Activity {2}3/)
+  expect(text).toContain("esc everything")
+  app.mockInput.pressEscape()
+  await Bun.sleep(60)
+  text = await app.frame()
+  expect(text.split("\n")[0]).not.toContain("Activity · example name")
+  expect(text).toMatch(/Activity {2}62/)
+})
+
+test("f filters by kind of action, sent as the action prefix", async () => {
+  const asked: URLSearchParams[] = []
+  app = await startApp({
+    route: { name: "activity" },
+    before: (s) => {
+      s.set(`/api/companies/${COMPANY_ID}/activity`, activity)
+      s.set(`/api/companies/${COMPANY_ID}/audit/agent-actions`, (url: URL) => (asked.push(url.searchParams), { items: [audit("k1", "2026-11-20T00:00:00.000Z", { action: "approval.approved", entityType: "approval", entityId: "ap1", entity: { issue: null } })], nextCursor: null }))
+    },
+  })
+  await app.frame()
+  app.mockInput.pressKey("f")
+  await app.frame()
+  app.mockInput.pressArrow("down")
+  app.mockInput.pressEnter()
+  await app.frame()
+  await app.mockInput.typeText("Approvals")
+  app.mockInput.pressEnter()
+  await Bun.sleep(100)
+  const text = await app.frame()
+  expect(text.split("\n")[0]).toContain("Activity · Approvals")
+  expect(asked.at(-1)?.get("action")).toBe("approval.")
+})

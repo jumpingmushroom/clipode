@@ -260,8 +260,9 @@ function Main(props: { version: string; config?: Config; onRestart?: () => void 
         <Match when={route.current().name === "decided"}>
           <DecidedScreen version={props.version} sidebar={showSidebar()} />
         </Match>
-        <Match when={route.current().name === "activity"}>
-          <ActivityScreen version={props.version} sidebar={showSidebar()} />
+        {/* Keyed on the route, so a new filter rebuilds the list with its own feed. */}
+        <Match when={route.current().name === "activity" && route.current()} keyed>
+          {(r: Route) => <ActivityScreen filter={r.name === "activity" ? r.filter : undefined} version={props.version} sidebar={showSidebar()} />}
         </Match>
         <Match when={route.current().name === "agents"}>
           <AgentsScreen status={(route.current() as { status?: string }).status} version={props.version} sidebar={showSidebar()} />

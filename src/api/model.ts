@@ -284,7 +284,12 @@ export type ActivityEntry = {
   /** Bookkeeping (leases, costs, read marks) the web UI hides by default. */
   minor: boolean
   action: string
+  /** The run that did it, when an agent did it during a run. */
+  runId: string | null
 }
+
+/** What the audit feed is narrowed to: an agent's actions, one run's, or a kind of action (an action prefix). */
+export type AuditFilter = { agentId?: string; runId?: string; action?: string }
 
 /** Tokens and spend for one row of the cost report; runs are the server's cost events, one per run. */
 export type Usage = { runs: number | null; input: number; cached: number; output: number; cents: number }
