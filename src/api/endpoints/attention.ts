@@ -92,9 +92,9 @@ export function toInboxItem(item: AttentionItem): InboxItem {
 }
 
 type Interaction = { id: string; kind: string; payload: Record<string, unknown>; originCommentIds?: string[]; sourceRunId?: string | null }
-type VerdictItemPayload = { id: string; label: string; description?: string | null; previewMarkdown?: string | null }
+type VerdictItemPayload = { id: string; label: string; description?: string | null; previewMarkdown?: string | null; href?: string | null; attachmentId?: string | null; target?: Target & { attachmentId?: string } | null }
 type VerdictResult = { id: string; verdict: string; reason?: string }
-type QuestionPayload = { id?: string; prompt?: string; selectionMode?: string; allowOther?: boolean; required?: boolean; options?: { id?: string; label?: string; freeText?: boolean }[] }
+type QuestionPayload = { id?: string; prompt?: string; helpText?: string | null; selectionMode?: string; allowOther?: boolean; required?: boolean; options?: { id?: string; label?: string; description?: string | null; freeText?: boolean }[] }
 
 /** Every interaction on a task. One request serves all inbox items on that task, so the store caches it. */
 export function getInteractions(client: Client, issueId: string): Promise<Interaction[]> {
@@ -119,6 +119,8 @@ export async function questionContext(client: Client, issueId: string, interacti
 
 export function questionDetail(interaction: Interaction | undefined, context: string | null = null): ItemDetail {
   const questions = (interaction?.payload.questions ?? []) as QuestionPayload[]
+  // The question set names the written answer ("Describe it instead") where the questions do not.
+  const set = ((interaction?.payload.questionSet as { questions?: { id: string; customAnswer?: { label?: string } }[] } | undefined)?.questions ?? [])
   return {
     kind: "question",
     context,
@@ -126,13 +128,14 @@ export function questionDetail(interaction: Interaction | undefined, context: st
       (q, i): Question => {
         // A free-text option is the written answer, not a choice: picking it alone would send no text (SKO-383).
         const text = (q.options ?? []).find((o) => o.freeText)
+        const otherLabel = text?.label ?? set.find((x) => x.id === q.id)?.customAnswer?.label
         return {
           id: q.id ?? String(i),
-          prompt: q.prompt ?? "",
-          options: (q.options ?? []).filter((o) => o.label && !o.freeText).map((o, j) => ({ id: o.id ?? String(j), label: o.label! })),
+          prompt: [q.prompt ?? "", q.helpText].filter(Boolean).join("\n\n"),
+          options: (q.options ?? []).filter((o) => o.label && !o.freeText).map((o, j) => ({ id: o.id ?? String(j), label: o.description ? `${o.label}: ${o.description}` : o.label! })),
           multiple: q.selectionMode === "multi",
           allowOther: q.allowOther === true || !!text,
-          ...(text?.label ? { otherLabel: text.label } : {}),
+          ...(otherLabel ? { otherLabel } : {}),
           required: q.required !== false,
         }
       },
@@ -140,10 +143,23 @@ export function questionDetail(interaction: Interaction | undefined, context: st
   }
 }
 
-/** The document a plan approval asks about: the task's `plan` document, or null for any other confirmation. */
-export function planKey(interaction: Interaction | undefined): string | null {
-  const t = interaction?.payload.target as { type?: string; key?: string } | null | undefined
-  return t?.type === "issue_document" && t.key === "plan" ? t.key : null
+type Target = { type?: string; key?: string; issueId?: string | null; label?: string | null; href?: string | null }
+
+/** The document a confirmation asks about (a plan, or any other document of a task), or null. */
+export function docTarget(interaction: Interaction | undefined): { key: string; issueId: string | null } | null {
+  const t = interaction?.payload.target as Target | null | undefined
+  return t?.type === "issue_document" && t.key ? { key: t.key, issueId: t.issueId ?? null } : null
+}
+
+/** What a request points at besides its text: a link, or a file on the task. Markdown lines, or none. */
+function pointers(t: { href?: string | null; label?: string | null; attachmentId?: string | null; type?: string } | null | undefined): string[] {
+  if (!t) return []
+  const label = t.label || "Link"
+  return [
+    // A root-relative href is a web UI page, which a terminal cannot open; only full links are shown as links.
+    t.href && /^https?:\/\//i.test(t.href) ? `[${label}](${t.href})` : null,
+    t.attachmentId || t.type === "issue_attachment" ? `A file on the task${t.label ? `, ${t.label}` : ""}: open the task with \`o\` and download it with \`D\`.` : null,
+  ].filter((x): x is string => !!x)
 }
 
 const VERDICT_LABELS: Record<string, string> = { approve: "Approve", reject: "Reject", defer: "Defer" }
@@ -163,7 +179,7 @@ export function verdictsDetail(interaction: Interaction): ItemDetail {
       .filter((it) => !done.some((d) => d.id === it.id))
       .map((it) => ({
         id: it.id,
-        prompt: [`**${it.label}**`, it.description, it.previewMarkdown].filter(Boolean).join("\n\n"),
+        prompt: [`**${it.label}**`, it.description, it.previewMarkdown, ...pointers({ ...(it.target ?? {}), href: it.href ?? it.target?.href, attachmentId: it.attachmentId })].filter(Boolean).join("\n\n"),
         options: verdicts.map((v) => ({ id: v, label: `${VERDICT_LABELS[v] ?? v}${reasonOn.includes(v) ? ", with a reason" : ""}` })),
         multiple: false,
         allowOther: false,
@@ -191,7 +207,7 @@ function suggestedTasksDetail(interaction: Interaction): ItemDetail {
   }
 }
 
-export function confirmationDetail(interaction: Interaction | undefined, fallbackPrompt: string | null, plan: string | null = null): ItemDetail {
+export function confirmationDetail(interaction: Interaction | undefined, fallbackPrompt: string | null, plan: string | null = null, planTitle: string | null = null): ItemDetail {
   if (interaction?.kind === "suggest_tasks") return suggestedTasksDetail(interaction)
   const p = (interaction?.payload ?? {}) as Record<string, unknown>
   const s = (v: unknown, d: string) => (typeof v === "string" && v ? v : d)
@@ -203,12 +219,14 @@ export function confirmationDetail(interaction: Interaction | undefined, fallbac
     tool?.risk === "destructive" && "**This tool action is destructive.**",
     typeof p.detailsMarkdown === "string" && p.detailsMarkdown,
     secret?.justification && `**Why the agent asks:** ${secret.justification}`,
+    ...pointers(p.target as Target | null),
   ].filter(Boolean)
   return {
     kind: "confirmation",
     prompt: s(p.prompt, fallbackPrompt ?? ""),
     detailsMarkdown: details.length ? details.join("\n\n") : null,
     plan,
+    planTitle,
     acceptLabel: s(p.acceptLabel, "Accept"),
     rejectLabel: s(p.rejectLabel, "Reject"),
     // The server refuses a rejection without a reason when the request says so.
@@ -248,14 +266,65 @@ export async function approvalDetail(client: Client, approvalId: string): Promis
     // The discussion is a nicety: without it the approval still shows.
     client.get<WireApprovalComment[]>(`/api/approvals/${id(approvalId)}/comments`).catch(() => []),
   ])
-  const p = approval.payload
-  const text = [p.title, p.summary, p.description, p.body].filter((v): v is string => typeof v === "string" && v.length > 0)
   return {
     kind: "approval",
-    summary: text.join("\n\n") || approval.type,
+    summary: approvalText(approval.payload ?? {}) || approval.type,
     identifier: issues[0]?.identifier ?? null,
     comments: comments.map((c): ApprovalComment => ({ id: c.id, agentId: c.authorAgentId, body: c.body, at: c.createdAt })),
   }
+}
+
+/** Payload fields shown first, in this order, as the web UI does; every other field follows as the agent wrote it. */
+const LEAD: [string, string | null][] = [
+  ["title", null],
+  ["summary", null],
+  ["description", null],
+  ["body", null],
+  ["recommendedAction", "Recommended action"],
+  ["nextActionOnApproval", "On approval"],
+  ["risks", "Risks"],
+  ["proposedComment", "Proposed comment"],
+]
+// Fields that hold scripts, commands, diffs and files show as code, so nothing in them is reflowed.
+const CODE = /script|command|diff|yaml|json|sql|code|call|file|content|template|wrapper|text$/i
+
+const words = (key: string) => {
+  const w = key.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/_/g, " ").toLowerCase()
+  return w.charAt(0).toUpperCase() + w.slice(1)
+}
+const fence = (text: string) => {
+  const ticks = text.includes("```") ? "````" : "```"
+  return `${ticks}\n${text}\n${ticks}`
+}
+
+/** One payload value as Markdown, or null when there is nothing to show. */
+function payloadValue(key: string, v: unknown): string | null {
+  if (v === null || v === undefined || v === "") return null
+  if (typeof v === "string") return v.includes("\n") && CODE.test(key) ? fence(v) : CODE.test(key) && !v.includes(" ") ? `\`${v}\`` : v
+  if (typeof v === "number" || typeof v === "boolean") return String(v)
+  if (Array.isArray(v) && v.every((x) => typeof x === "string")) return v.length ? v.map((x) => `- ${x}`).join("\n") : null
+  return fence(JSON.stringify(v, null, 2))
+}
+
+/**
+ * Everything an approval's payload holds, as Markdown. Agents put the substance in fields of their own (a script, its
+ * rollback, the exact commands, a diff), and approving without seeing them would be approving blind, so every field is
+ * shown: the web UI's known fields first, then the rest in the agent's order. Exported for tests.
+ */
+export function approvalText(payload: Record<string, unknown>): string {
+  const parts: string[] = []
+  for (const [key, title] of LEAD) {
+    const value = payloadValue(key, payload[key])
+    if (value) parts.push(title ? `**${title}**\n\n${value}` : value)
+  }
+  for (const [key, v] of Object.entries(payload)) {
+    if (LEAD.some(([k]) => k === key)) continue
+    const value = payloadValue(key, v)
+    if (!value) continue
+    const short = !value.includes("\n") && value.length < 80
+    parts.push(short ? `**${words(key)}:** ${value}` : `**${words(key)}**\n\n${value}`)
+  }
+  return parts.join("\n\n")
 }
 
 type WireDecision = {

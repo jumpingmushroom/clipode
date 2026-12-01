@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { confirmationDetail, connectionDetail, planKey, toInboxItem, verdictsDetail } from "../../src/api/endpoints/attention.ts"
+import { confirmationDetail, connectionDetail, docTarget, toInboxItem, verdictsDetail } from "../../src/api/endpoints/attention.ts"
 
 const interaction = (payload: Record<string, unknown>) => ({ id: "i", kind: "request_checkbox_confirmation", payload })
 
@@ -27,9 +27,11 @@ test("a plain confirmation has no boxes", () => {
 
 test("a confirmation targeting the plan document is a plan approval", () => {
   const target = (t: unknown) => ({ id: "i", kind: "request_confirmation", payload: { prompt: "Approve?", target: t } })
-  expect(planKey(target({ type: "issue_document", key: "plan", revisionId: "r" }))).toBe("plan")
-  expect(planKey(target({ type: "issue_document", key: "notes", revisionId: "r" }))).toBeNull()
-  expect(planKey(target(null))).toBeNull()
+  expect(docTarget(target({ type: "issue_document", key: "plan", revisionId: "r" }))).toEqual({ key: "plan", issueId: null })
+  // Any document of a task, not only the plan (seen on checkbox confirmations, 2026-12-01).
+  expect(docTarget(target({ type: "issue_document", key: "notes", issueId: "t2", revisionId: "r" }))).toEqual({ key: "notes", issueId: "t2" })
+  expect(docTarget(target({ type: "custom", key: "x" }))).toBeNull()
+  expect(docTarget(target(null))).toBeNull()
   const d = confirmationDetail(target({ type: "issue_document", key: "plan" }), null, "# Plan")
   expect(d.kind === "confirmation" && d.plan).toBe("# Plan")
 })
@@ -109,4 +111,50 @@ test("a free-text option is the written answer: no option is sent, only the text
   expect(missing(d.questions, {})).toHaveLength(1)
   const sel = writeOther({}, q, "Yes, at 12:07 and 12:10")
   expect(toAnswers(d.questions, sel)).toEqual([{ questionId: "heartbeat", optionIds: [], otherText: "Yes, at 12:07 and 12:10" }])
+})
+
+test("an approval shows every field the agent wrote: known ones first, scripts as code, lists as lists", async () => {
+  const { approvalText } = await import("../../src/api/endpoints/attention.ts")
+  const text = approvalText({
+    title: "Rotate the backup key",
+    summary: "Swap the key on the NAS.",
+    risks: ["Backups pause for a minute"],
+    rollbackScript: "#!/bin/sh\nmv key.old key",
+    exactCommand: "systemctl restart backup",
+    downtime: "about a minute, while the job restarts and picks up the new key from the vault",
+    dryRun: true,
+    changes: { files: ["key"] },
+    empty: "",
+  })
+  expect(text.startsWith("Rotate the backup key\n\nSwap the key on the NAS.\n\n**Risks**\n\n- Backups pause for a minute")).toBe(true)
+  expect(text).toContain("**Rollback script**\n\n```\n#!/bin/sh\nmv key.old key\n```")
+  expect(text).toContain("**Exact command:** systemctl restart backup")
+  expect(text).toContain("**Downtime:** about a minute")
+  expect(text).toContain("**Dry run:** true")
+  expect(text).toContain('**Changes**\n\n```\n{\n  "files": [\n    "key"\n  ]\n}\n```')
+  expect(text).not.toContain("Empty")
+})
+
+test("questions keep the agent's option descriptions, help text and name for the written answer", async () => {
+  const { questionDetail } = await import("../../src/api/endpoints/attention.ts")
+  const d = questionDetail({
+    id: "i",
+    kind: "ask_user_questions",
+    payload: {
+      questions: [{ id: "q", prompt: "Which host?", helpText: "Pick the one that ran the job.", selectionMode: "single", allowOther: true, options: [{ id: "a", label: "nas", description: "the Unraid box" }, { id: "b", label: "pi" }] }],
+      questionSet: { questions: [{ id: "q", customAnswer: { enabled: true, label: "Another host" } }] },
+    },
+  })
+  if (d.kind !== "question") throw new Error(d.kind)
+  expect(d.questions[0]).toMatchObject({ prompt: "Which host?\n\nPick the one that ran the job.", options: [{ id: "a", label: "nas: the Unraid box" }, { id: "b", label: "pi" }], otherLabel: "Another host" })
+})
+
+test("a verdict item or confirmation that points at a link or a file says so", () => {
+  const v = verdictsDetail({ id: "i", kind: "request_item_verdicts", payload: { prompt: "Judge", items: [{ id: "x", label: "Logo", href: "https://example.com/logo" }, { id: "y", label: "Shot", attachmentId: "11111111-1111-4111-8111-111111111111" }, { id: "z", label: "Page", href: "/SKO/issues/SKO-1" }] } })
+  if (v.kind !== "verdicts") throw new Error(v.kind)
+  expect(v.items[0]!.prompt).toContain("[Link](https://example.com/logo)")
+  expect(v.items[1]!.prompt).toContain("download it with `D`")
+  expect(v.items[2]!.prompt).toBe("**Page**")
+  const c = confirmationDetail({ id: "i", kind: "request_confirmation", payload: { prompt: "OK?", target: { type: "custom", key: "k", label: "Preview", href: "https://example.com/p" } } }, null)
+  expect(c.kind === "confirmation" && c.detailsMarkdown).toBe("[Preview](https://example.com/p)")
 })

@@ -667,6 +667,14 @@ Routine editing (1.38), asked for on 2026-12-01; the user chose creating, editin
 
 The server checks cron lines and time zones and its reasons are shown as they are ("Value 61 out of range [0–59] for cron minute field", "Invalid timezone: Mars/Olympus"). Verified in the scratch company on 2026-12-01 with a paused routine, "clipode routine test (edited)", which is left there without triggers. Left out: variables, concurrency and catch-up policies, priority, and restoring revisions.
 
+Second pass over what agents send (1.38.2), asked for on 2026-12-01 after the "Type an answer" bug. Every interaction and approval payload field in `packages/shared` was compared with what clipode reads, then counted across the interactions on 120 recent tasks per company and every approval:
+
+- Approvals: board approvals carried more than 150 different payload fields (a script, its rollback, exact commands, diffs, risks, impact), of which clipode showed four and the web UI six. Every field is now shown: title, summary, description and body, then the web UI's recommended action, on approval, risks and proposed comment, then the rest in the agent's order. A long text in a field named like a script, command, diff, file or call is a code block, a list of strings a list, anything else nested is JSON.
+- Questions: option descriptions (83 seen) were dropped and now follow the label; a question's `helpText` follows its prompt; the written answer takes the question set's `customAnswer.label` (40 seen) or the free-text option's label.
+- Confirmations: only a target document keyed `plan` was shown; any `issue_document` target is now shown under its title (3 seen on checkbox confirmations), read from the target's own task when it names one.
+- Links and files: a confirmation's target and a verdict item can point at a page (`href`) or a task file (`attachmentId`). Full links are shown as links; a file is named with how to download it (`o`, then `D`). Root-relative links are web UI pages and are left out. None were seen.
+- Checked and left as they are: decisions (options, styles, effects and inputs were all read), checkbox minimum and maximum (the server explains a refusal), `allowDeclineReason` (not enforced by the server), stalled reviews. Recovery actions that repair a Git branch or reconcile a stopped run need evidence clipode does not collect; the server refuses them with its reason and they stay in the web UI.
+
 ## Risks and open questions
 
 | Risk | Effect | Mitigation |

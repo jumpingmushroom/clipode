@@ -69,7 +69,7 @@ export type ItemDetail =
   /** `context`: what the agent wrote alongside the question, from the comments named in originCommentIds. */
   | { kind: "question"; questions: Question[]; context: string | null }
   /** `plan` is the plan document's text when the confirmation approves a plan. `checks` are the boxes of a checkbox confirmation, ticked from `ticked`; accepting sends the ticked ones. */
-  | { kind: "confirmation"; prompt: string; detailsMarkdown: string | null; plan?: string | null; acceptLabel: string; rejectLabel: string; checks?: Question; ticked?: string[]; checksField?: "selectedOptionIds" | "selectedClientKeys"; rejectReason?: string | null }
+  | { kind: "confirmation"; prompt: string; detailsMarkdown: string | null; plan?: string | null; planTitle?: string | null; acceptLabel: string; rejectLabel: string; checks?: Question; ticked?: string[]; checksField?: "selectedOptionIds" | "selectedClientKeys"; rejectReason?: string | null }
   /**
    * A verdict per item (approve, reject, defer). Each item is a single-choice question whose options are the verdicts;
    * `done` holds items already decided, which the server keeps, so verdicts can be sent a few at a time.

@@ -11,7 +11,7 @@ import {
   dismissItem,
   getInteractions,
   questionContext,
-  planKey,
+  docTarget,
   questionDetail,
   verdictsDetail,
   restoreItem,
@@ -87,10 +87,11 @@ export function createAttentionStore(session: Session, companyId: string) {
         const interaction = item.issueId ? (await forIssue(item.issueId)).find((i) => i.id === item.subjectId) : undefined
         // The feed shows a connection request as a plain confirmation, but it has its own routes.
         if (interaction?.kind === "connection_intent") return connectionDetail(interaction)
-        const key = planKey(interaction)
-        // shortcut: shows the plan's latest revision; if it changed since the request, the server refuses the accept as stale.
-        const plan = key && item.issueId ? await getDocument(client, item.issueId, key).then((d) => d.body, () => null) : null
-        return confirmationDetail(interaction, item.summary, plan)
+        const target = docTarget(interaction)
+        const docIssue = target?.issueId ?? item.issueId
+        // shortcut: shows the document's latest revision; if it changed since the request, the server refuses the accept as stale.
+        const doc = target && docIssue ? await getDocument(client, docIssue, target.key).catch(() => null) : null
+        return confirmationDetail(interaction, item.summary, doc?.body ?? null, doc ? (target!.key === "plan" ? "Plan" : doc.title) : null)
       }
       case "approval":
         return approvalDetail(client, item.subjectId)

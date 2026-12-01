@@ -430,7 +430,7 @@ function Body(props: { item: InboxItem; detail: ItemDetail } & Pick) {
           <box flexDirection="column">
             <Markdown content={c().prompt} links={links} />
             <Show when={c().plan}>
-              <Section title="Plan" />
+              <Section title={c().planTitle ?? "Plan"} />
               <Markdown content={c().plan!} links={links} />
             </Show>
             <Show when={c().detailsMarkdown}>
