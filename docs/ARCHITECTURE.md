@@ -51,7 +51,10 @@ Phase 2 makes clipode read and write, and ships as version 1.0. Decided on 2026-
 | Action | Route at `2026.1117.0` | Body |
 | --- | --- | --- |
 | Answer an agent's questions | `POST /api/issues/{id}/interactions/{interactionId}/respond` | `answers: [{ questionId, optionIds, otherText? }]`, `summaryMarkdown?` |
-| Accept a confirmation | `POST …/interactions/{interactionId}/accept` | `selectedOptionIds?` |
+| Accept a confirmation | `POST …/interactions/{interactionId}/accept` | `selectedOptionIds?` (checkbox confirmation), `selectedClientKeys?` (suggested tasks, at least one) |
+| Give item verdicts | `POST …/interactions/{interactionId}/verdicts` | `verdicts: [{ id, verdict: "approve" \| "reject" \| "defer", reason? }]`; some items at a time is fine, the server keeps earlier verdicts |
+| Settle a budget alert | `POST /api/companies/{companyId}/budget-incidents/{incidentId}/resolve` | `action: "raise_budget_and_resume" \| "keep_paused"`, `amount` (the new limit in cents, above the spend; required to raise), `decisionNote?` |
+| Approve or reject a join request | `POST /api/companies/{companyId}/join-requests/{requestId}/approve`, `/reject` | `{}`; both are confirmed first |
 | Reject a confirmation | `POST …/interactions/{interactionId}/reject` | `reason?` (up to 4000 characters) |
 | Approve or reject an approval | `POST /api/approvals/{id}/approve`, `/reject` | `decisionNote?` |
 | Request a revision | `POST /api/approvals/{id}/request-revision` | `decisionNote?` |
@@ -355,6 +358,10 @@ The feed is enough for every list row. Opening an item needs one more request, m
 | Confirmation (`issue_thread_interaction`, `request_confirmation`) | Title, task identifier, agent, 160-character prompt excerpt, accept and reject labels | `detailsMarkdown` and reject rules from the same interactions endpoint |
 | Checkbox confirmation (`issue_thread_interaction`, `request_checkbox_confirmation`, `detail.kind: checkbox_confirmation`) | As a confirmation, plus the option count | The options (`id`, `label`, `description?`), `defaultSelectedOptionIds`, `minSelected` and `maxSelected`. Shown as a confirmation with tickable boxes; accept sends the ticked ids as `selectedOptionIds` (always, since without them the server ticks its defaults), and the server enforces the min and max. Probed on 2026-12-01 (SKO-365). |
 | Plan approval (`issue_thread_interaction`, `request_confirmation` whose `target` is the task's `plan` document, `detail.kind: plan_approval`) | As a confirmation, with the plan's title and an excerpt | The plan document (`GET /api/issues/{id}/documents/plan`, latest revision), shown under the prompt. Accepted and rejected like any confirmation; if the plan changed since the request the server refuses the accept as stale. Verified through the app on 2026-12-01 (CLI-18, accepted). |
+| Suggested tasks (`issue_thread_interaction`, `suggest_tasks`, `detail.kind: suggested_tasks`) | Title, task, task count, first task title | The tasks. Shown as a confirmation with a box per task, all ticked; descriptions go under Details. Accept creates the ticked ones (`selectedClientKeys`); reject creates none. Verified through the app on 2026-12-01 (CLI-19: one of two ticked, CLI-20 created). |
+| Item verdicts (`issue_thread_interaction`, `request_item_verdicts`, `detail.kind: item_verdicts`) | Title, task, item count, prompt excerpt | The items (`label`, `description?`, `previewMarkdown?`), the allowed verdicts and those that need a reason, and `result.items` (verdicts already given). Listed under Questions: each open item has its verdicts as single-choice options, a verdict that needs a reason asks for it, and `ctrl+s` sends the chosen ones. Verified through the app on 2026-12-01 (CLI-19: two verdicts, then the third). |
+| Budget alert (`budget_alert`, `detail.kind: budget`) | Scope, spend and limit in cents, hard stop or 85% warning | Nothing more. Choices: raise the limit (asked in dollars) and resume, or keep paused with an optional note. From source; not seen on the instance, which had no spend to trip one. |
+| Join request (`join_request`) | Agent name or email, request type, adapter | Nothing more. Approve or reject, each confirmed. Verified through the app on 2026-12-01 (an agent join request in the scratch company, rejected). |
 | Approval (`approval`), from source, not observed | Title, agent, 160-character summary | Body from `GET /api/approvals/{id}`; the task identifier needs `GET /api/approvals/{id}/issues`, also for the row |
 | Failed run (`failed_run`), from source, not observed | Title, task identifier, agent, full error text | Optional run log from `GET /api/heartbeat-runs/{id}/log` |
 | Blocked task (`blocker_attention`) | Both task identifiers and titles, server-written reason | Description and blocker chain from `GET /api/issues/{issueId}`; agent name from the agents list |
@@ -469,7 +476,7 @@ The look is settled in the [clipode TUI mockup](https://claude.ai/code/artifact/
 | warning | `#e0b05c` | `#8a5a00` | Needs attention |
 | error | `#ef7f7f` | `#b3261e` | Failed, offline |
 
-These two palettes ship as the built-in `clipode-dark` and `clipode-light` themes. Kind markers in rows are `?` question, `!` confirmation, `◆` approval, `✗` failed run and `■` blocked task; tab markers are a spinner for a live run, `▲` for needs attention and `✗` for error. The footer hints in the mockup add two defaults to the key table above: `g` followed by `i`, `t` or `a` goes to a screen, and `?` opens help.
+These two palettes ship as the built-in `clipode-dark` and `clipode-light` themes. Kind markers in rows are `?` question, `!` confirmation, `◆` approval, `✗` failed run, `■` blocked task, `$` budget alert and `+` join request; tab markers are a spinner for a live run, `▲` for needs attention and `✗` for error. The footer hints in the mockup add two defaults to the key table above: `g` followed by `i`, `t` or `a` goes to a screen, and `?` opens help.
 
 Where the mockup shows something the API does not provide, the data wins:
 

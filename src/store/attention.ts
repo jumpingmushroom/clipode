@@ -12,6 +12,7 @@ import {
   questionContext,
   planKey,
   questionDetail,
+  verdictsDetail,
   restoreItem,
   snoozeItem,
   type InboxFeed,
@@ -25,20 +26,24 @@ import {
   commentOnApproval,
   decideApproval,
   decideDecision,
+  decideJoin,
   decideStalledReview,
   dismissDecision,
   rejectConfirmation,
+  resolveBudget,
   resolveRecovery,
+  submitVerdicts,
   retryTask,
   type ApprovalDecision,
   type RecoveryOutcome,
   type ReviewDecision,
+  type Verdict,
 } from "../api/endpoints/decisions.ts"
 import { ApiError } from "../api/client.ts"
 import { createResource } from "./resource.ts"
 import type { Session } from "./session.ts"
 export type { Answer, DecisionOption, InboxItem, ItemDetail, Question } from "../api/model.ts"
-export { RECOVERY_OUTCOMES, type ApprovalDecision, type RecoveryOutcome, type ReviewDecision } from "../api/endpoints/decisions.ts"
+export { RECOVERY_OUTCOMES, type ApprovalDecision, type RecoveryOutcome, type ReviewDecision, type Verdict } from "../api/endpoints/decisions.ts"
 
 export type Sort = "activity" | "decide"
 
@@ -70,6 +75,7 @@ export function createAttentionStore(session: Session, companyId: string) {
     switch (item.kind) {
       case "question": {
         const interaction = item.issueId ? (await forIssue(item.issueId)).find((i) => i.id === item.subjectId) : undefined
+        if (interaction?.kind === "request_item_verdicts") return verdictsDetail(interaction)
         // The context is a nicety: without it the question still shows.
         const context = item.issueId ? await questionContext(client, item.issueId, interaction).catch(() => null) : null
         return questionDetail(interaction, context)
@@ -95,6 +101,10 @@ export function createAttentionStore(session: Session, companyId: string) {
         return { kind: "review", stalled: item.reviewStalled, whyNow: item.whyNow }
       case "blocked":
         return item.issueId ? blockedDetail(client, item.issueId) : { kind: "blocked", description: null, blockers: [] }
+      case "budget":
+        return { kind: "budget", ...(item.budget ?? { observed: 0, limit: 0, hard: false }) }
+      case "join":
+        return { kind: "join", summary: item.summary ?? item.whyNow }
       default:
         return { kind: "other", summary: item.summary }
     }
@@ -128,8 +138,17 @@ export function createAttentionStore(session: Session, companyId: string) {
     answer(item: InboxItem, answers: Answer[]) {
       return this.act(item, () => answerQuestions(session.client(), item.issueId!, item.subjectId, answers))
     },
-    accept(item: InboxItem, selectedOptionIds?: string[]) {
-      return this.act(item, () => acceptConfirmation(session.client(), item.issueId!, item.subjectId, selectedOptionIds))
+    accept(item: InboxItem, selected?: Record<string, string[]>) {
+      return this.act(item, () => acceptConfirmation(session.client(), item.issueId!, item.subjectId, selected))
+    },
+    verdicts(item: InboxItem, verdicts: Verdict[]) {
+      return this.act(item, () => submitVerdicts(session.client(), item.issueId!, item.subjectId, verdicts))
+    },
+    resolveBudget(item: InboxItem, action: "raise_budget_and_resume" | "keep_paused", amount?: number, note?: string) {
+      return this.act(item, () => resolveBudget(session.client(), companyId, item.subjectId, action, amount, note))
+    },
+    decideJoin(item: InboxItem, decision: "approve" | "reject") {
+      return this.act(item, () => decideJoin(session.client(), companyId, item.subjectId, decision))
     },
     reject(item: InboxItem, reason?: string) {
       return this.act(item, () => rejectConfirmation(session.client(), item.issueId!, item.subjectId, reason))

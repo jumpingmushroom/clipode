@@ -9,9 +9,32 @@ export function answerQuestions(client: Client, issueId: string, interactionId: 
   return client.post(interaction(issueId, interactionId, "respond"), { answers })
 }
 
-/** A checkbox confirmation sends the ticked option ids; without them the server would tick its defaults. */
-export function acceptConfirmation(client: Client, issueId: string, interactionId: string, selectedOptionIds?: string[]) {
-  return client.post(interaction(issueId, interactionId, "accept"), selectedOptionIds ? { selectedOptionIds } : {})
+/**
+ * A checkbox confirmation sends the ticked option ids as `selectedOptionIds`, suggested tasks the ticked tasks as
+ * `selectedClientKeys`; without them the server takes its defaults (its default boxes, or every task).
+ */
+export function acceptConfirmation(client: Client, issueId: string, interactionId: string, selected: Record<string, string[]> = {}) {
+  return client.post(interaction(issueId, interactionId, "accept"), selected)
+}
+
+export type Verdict = { id: string; verdict: string; reason?: string }
+
+/** Verdicts on some or all items of a verdict request; the server keeps earlier ones and ignores repeats. */
+export function submitVerdicts(client: Client, issueId: string, interactionId: string, verdicts: Verdict[]) {
+  return client.post(interaction(issueId, interactionId, "verdicts"), { verdicts })
+}
+
+/** Raising takes the new limit in cents, which must exceed what was spent; keeping paused leaves work stopped. */
+export function resolveBudget(client: Client, companyId: string, incidentId: string, action: "raise_budget_and_resume" | "keep_paused", amount?: number, note?: string) {
+  return client.post(`/api/companies/${id(companyId)}/budget-incidents/${id(incidentId)}/resolve`, {
+    action,
+    ...(amount !== undefined ? { amount } : {}),
+    ...(note ? { decisionNote: note } : {}),
+  })
+}
+
+export function decideJoin(client: Client, companyId: string, requestId: string, decision: "approve" | "reject") {
+  return client.post(`/api/companies/${id(companyId)}/join-requests/${id(requestId)}/${decision}`, {})
 }
 
 export function rejectConfirmation(client: Client, issueId: string, interactionId: string, reason?: string) {

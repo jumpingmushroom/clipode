@@ -14,6 +14,8 @@ export const MARKERS: Record<InboxItem["kind"], string> = {
   agent_error: "⊘",
   recovery: "↻",
   blocked: "■",
+  budget: "$",
+  join: "+",
   other: "•",
 }
 
@@ -27,12 +29,14 @@ export const KIND_LABELS: Record<InboxItem["kind"], [singular: string, plural: s
   agent_error: ["agent error", "Agent errors"],
   recovery: ["recovery", "Recoveries"],
   blocked: ["blocked task", "Blocked tasks"],
+  budget: ["budget alert", "Budget alerts"],
+  join: ["join request", "Join requests"],
   other: ["other", "Other"],
 }
 
 export function markerColor(kind: InboxItem["kind"], theme: Theme): RGBA {
   if (kind === "failed_run" || kind === "agent_error") return theme.error
-  if (kind === "confirmation" || kind === "blocked" || kind === "recovery") return theme.warning
+  if (kind === "confirmation" || kind === "blocked" || kind === "recovery" || kind === "budget") return theme.warning
   if (kind === "other") return theme.muted
   return theme.accent
 }

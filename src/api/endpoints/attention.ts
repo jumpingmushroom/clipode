@@ -13,16 +13,25 @@ export async function getInbox(client: Client, companyId: string, sort: "activit
   return { items: feed.items.map(toInboxItem), totalCount: feed.totalCount }
 }
 
-const SOURCE_KINDS: Record<string, ItemKind> = { review: "review", decision: "decision", agent_error_alert: "agent_error", recovery_action: "recovery" }
+const SOURCE_KINDS: Record<string, ItemKind> = {
+  review: "review",
+  decision: "decision",
+  agent_error_alert: "agent_error",
+  recovery_action: "recovery",
+  budget_alert: "budget",
+  join_request: "join",
+}
 
 function kindOf(item: AttentionItem): ItemKind {
   if (SOURCE_KINDS[item.sourceKind]) return SOURCE_KINDS[item.sourceKind]!
   switch (item.detail?.kind) {
     case "questions":
+    case "item_verdicts":
       return "question"
     case "confirmation":
     case "checkbox_confirmation":
     case "plan_approval":
+    case "suggested_tasks":
       return "confirmation"
     case "approval":
       return "approval"
@@ -39,6 +48,7 @@ export function toInboxItem(item: AttentionItem): InboxItem {
   const meta = (item.subject.metadata ?? {}) as Record<string, unknown>
   const detail = item.detail as Record<string, unknown> | null
   const str = (v: unknown) => (typeof v === "string" ? v : null)
+  const num = (v: unknown) => (typeof v === "number" ? v : 0)
   // A blocked-task item's subject is the stalled blocker; the task it holds up is relatedIssue.
   const blocked = kind === "blocked" && item.relatedIssue ? { identifier: item.relatedIssue.identifier, title: item.relatedIssue.title ?? "" } : null
   return {
@@ -67,7 +77,9 @@ export function toInboxItem(item: AttentionItem): InboxItem {
     summary:
       kind === "failed_run" || kind === "agent_error"
         ? (str(meta.error) ?? str(meta.errorReason) ?? str(detail?.failureReasonExcerpt))
-        : (str(detail?.summaryExcerpt) ?? str(detail?.promptExcerpt) ?? str(detail?.firstQuestionText)),
+        : kind === "join"
+          ? [meta.requestType === "agent" ? "An agent asks to join the company" : "A person asks to join the company", str(meta.adapterType) && `(adapter ${meta.adapterType})`].filter(Boolean).join(" ")
+          : (str(detail?.summaryExcerpt) ?? str(detail?.promptExcerpt) ?? str(detail?.firstQuestionText)),
     blocked,
     blockedTaskCount: typeof detail?.blockedTaskCount === "number" ? detail.blockedTaskCount : null,
     subjectId: item.subject.id,
@@ -75,10 +87,13 @@ export function toInboxItem(item: AttentionItem): InboxItem {
     reviewStalled: meta.reviewAttentionState === "stalled",
     sourceKind: item.sourceKind,
     cause: str(meta.cause),
+    budget: kind === "budget" ? { observed: num(meta.amountObserved), limit: num(meta.amountLimit), hard: meta.thresholdType === "hard" } : null,
   }
 }
 
 type Interaction = { id: string; kind: string; payload: Record<string, unknown>; originCommentIds?: string[]; sourceRunId?: string | null }
+type VerdictItemPayload = { id: string; label: string; description?: string | null; previewMarkdown?: string | null }
+type VerdictResult = { id: string; verdict: string; reason?: string }
 type QuestionPayload = { id?: string; prompt?: string; selectionMode?: string; allowOther?: boolean; required?: boolean; options?: { id?: string; label?: string }[] }
 
 /** Every interaction on a task. One request serves all inbox items on that task, so the store caches it. */
@@ -126,7 +141,53 @@ export function planKey(interaction: Interaction | undefined): string | null {
   return t?.type === "issue_document" && t.key === "plan" ? t.key : null
 }
 
+const VERDICT_LABELS: Record<string, string> = { approve: "Approve", reject: "Reject", defer: "Defer" }
+
+export function verdictsDetail(interaction: Interaction): ItemDetail {
+  const p = interaction.payload as { prompt?: string; detailsMarkdown?: string | null; items?: VerdictItemPayload[]; verdicts?: string[]; requireReasonOn?: string[] }
+  const verdicts = p.verdicts ?? ["approve", "reject"]
+  const reasonOn = p.requireReasonOn ?? ["reject"]
+  const done = ((interaction as { result?: { items?: VerdictResult[] } | null }).result?.items ?? []) as VerdictResult[]
+  const items = p.items ?? []
+  return {
+    kind: "verdicts",
+    prompt: p.prompt ?? "",
+    detailsMarkdown: p.detailsMarkdown ?? null,
+    reasonOn,
+    items: items
+      .filter((it) => !done.some((d) => d.id === it.id))
+      .map((it) => ({
+        id: it.id,
+        prompt: [`**${it.label}**`, it.description, it.previewMarkdown].filter(Boolean).join("\n\n"),
+        options: verdicts.map((v) => ({ id: v, label: `${VERDICT_LABELS[v] ?? v}${reasonOn.includes(v) ? ", with a reason" : ""}` })),
+        multiple: false,
+        allowOther: false,
+        required: false,
+      })),
+    done: done.map((d) => ({ label: items.find((it) => it.id === d.id)?.label ?? d.id, verdict: VERDICT_LABELS[d.verdict] ?? d.verdict, reason: d.reason ?? null })),
+  }
+}
+
+type SuggestedTask = { clientKey: string; title: string; description?: string | null }
+
+/** Suggested tasks as a checkbox confirmation: one box per task, all ticked, and accepting creates the ticked ones. */
+function suggestedTasksDetail(interaction: Interaction): ItemDetail {
+  const tasks = (interaction.payload.tasks ?? []) as SuggestedTask[]
+  const described = tasks.filter((t) => t.description)
+  return {
+    kind: "confirmation",
+    prompt: `The agent suggests ${tasks.length === 1 ? "a task" : `${tasks.length} tasks`}. Tick the ones to create.`,
+    detailsMarkdown: described.length ? described.map((t) => `**${t.title}**\n\n${t.description}`).join("\n\n") : null,
+    acceptLabel: "Create the ticked tasks",
+    rejectLabel: "Reject the suggestions",
+    checks: { id: "checks", prompt: "", options: tasks.map((t) => ({ id: t.clientKey, label: t.title })), multiple: true, allowOther: false, required: false },
+    ticked: tasks.map((t) => t.clientKey),
+    checksField: "selectedClientKeys",
+  }
+}
+
 export function confirmationDetail(interaction: Interaction | undefined, fallbackPrompt: string | null, plan: string | null = null): ItemDetail {
+  if (interaction?.kind === "suggest_tasks") return suggestedTasksDetail(interaction)
   const p = (interaction?.payload ?? {}) as Record<string, unknown>
   const s = (v: unknown, d: string) => (typeof v === "string" && v ? v : d)
   const options = Array.isArray(p.options) ? (p.options as { id?: string; label?: string; description?: string }[]).filter((o) => o.id && o.label) : null
@@ -147,6 +208,7 @@ export function confirmationDetail(interaction: Interaction | undefined, fallbac
         required: false,
       },
       ticked: Array.isArray(p.defaultSelectedOptionIds) ? (p.defaultSelectedOptionIds as string[]) : [],
+      checksField: "selectedOptionIds" as const,
     }),
   }
 }

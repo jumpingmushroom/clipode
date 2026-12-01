@@ -12,6 +12,8 @@ export type Choice =
   | { kind: "decision-dismiss"; label: string }
   | { kind: "retry" | "clear-error"; label: string }
   | { kind: "recovery"; outcome: RecoveryOutcome; label: string }
+  | { kind: "budget-raise" | "budget-keep"; label: string }
+  | { kind: "join"; decision: "approve" | "reject"; label: string }
 
 /** An option's label with what choosing it does, so effects are never a surprise. */
 const optionLabel = (o: DecisionOption) =>
@@ -24,6 +26,19 @@ export function choicesFor(detail: ItemDetail): Choice[] {
       ...q.options.map((o): Choice => ({ kind: "option", questionId: q.id, optionId: o.id, label: o.label })),
       ...(q.allowOther ? [{ kind: "other" as const, questionId: q.id, label: "Something else, with a written reply" }] : []),
     ])
+  }
+  if (detail.kind === "verdicts") return detail.items.flatMap((q) => q.options.map((o): Choice => ({ kind: "option", questionId: q.id, optionId: o.id, label: o.label })))
+  if (detail.kind === "budget") {
+    return [
+      { kind: "budget-raise", label: "Raise the budget and resume the paused work" },
+      { kind: "budget-keep", label: "Keep it paused" },
+    ]
+  }
+  if (detail.kind === "join") {
+    return [
+      { kind: "join", decision: "approve", label: "Approve: let them join" },
+      { kind: "join", decision: "reject", label: "Reject" },
+    ]
   }
   if (detail.kind === "confirmation") {
     return [
@@ -57,6 +72,13 @@ export function choicesFor(detail: ItemDetail): Choice[] {
     ]
   }
   return []
+}
+
+/** The chosen verdicts, with their reasons (kept as the written text), for the items that have one. */
+export function toVerdicts(items: Question[], selection: Selection): { id: string; verdict: string; reason?: string }[] {
+  return items
+    .filter((q) => selection[q.id]?.optionIds.length)
+    .map((q) => ({ id: q.id, verdict: selection[q.id]!.optionIds[0]!, ...(selection[q.id]!.otherText ? { reason: selection[q.id]!.otherText } : {}) }))
 }
 
 /** Chosen options and written text per question id. */

@@ -8,9 +8,9 @@ import type { DecisionOption, InboxItem, ItemDetail } from "../store/attention.t
 import { useCompany, useStores } from "../store/context.tsx"
 import { afterDispatch, useDialog } from "../ui/dialog.tsx"
 import { useToast } from "../ui/toast.tsx"
-import { choicesFor, missing, toAnswers, toggle, writeOther, type Choice, type Selection } from "./answer.ts"
+import { choicesFor, missing, toAnswers, toggle, toVerdicts, writeOther, type Choice, type Selection } from "./answer.ts"
 import { useTheme } from "../theme/context.tsx"
-import { ago, dateTime, elapsed } from "../ui/format.ts"
+import { ago, dateTime, elapsed, money } from "../ui/format.ts"
 import { Markdown } from "../ui/markdown.tsx"
 import { Spinner } from "../ui/spinner.tsx"
 import { Frame } from "./frame.tsx"
@@ -49,7 +49,7 @@ export function ItemScreen(props: { id: string; version: string; sidebar: boolea
   const choices = createMemo(() => (detail() && session.client().writes ? choicesFor(detail()!) : []))
   const questions = () => {
     const d = detail()
-    return d?.kind === "question" ? d.questions : []
+    return d?.kind === "question" ? d.questions : d?.kind === "verdicts" ? d.items : []
   }
   const checks = () => {
     const d = detail()
@@ -83,6 +83,13 @@ export function ItemScreen(props: { id: string; version: string; sidebar: boolea
 
   const activate = async (choice: Choice) => {
     const q = [...questions(), ...(checks() ? [checks()!] : [])].find((x) => "questionId" in choice && x.id === choice.questionId)
+    const d = detail()
+    if (choice.kind === "option" && q && d?.kind === "verdicts" && d.reasonOn.includes(choice.optionId)) {
+      const reason = await note(`${q.id}:${choice.optionId}`, choice.label, "Why? Required")
+      if (reason === null) return
+      if (!reason.trim()) return toast.show("This verdict needs a reason", "warning")
+      return setSelection((s) => ({ ...s, [q.id]: { optionIds: [choice.optionId], otherText: reason.trim() } }))
+    }
     if (choice.kind === "option" && q) return setSelection((s) => toggle(s, q, choice.optionId))
     if (choice.kind === "other" && q) {
       const text = await dialogs.prompt("Something else", "Your answer")
@@ -91,7 +98,30 @@ export function ItemScreen(props: { id: string; version: string; sidebar: boolea
     }
     if (choice.kind === "accept") {
       const c = checks()
-      return send("Accepted", (it) => company.attention.accept(it, c && (selection()[c.id]?.optionIds ?? [])))
+      const ticked = c ? (selection()[c.id]?.optionIds ?? []) : []
+      const field = d?.kind === "confirmation" ? d.checksField : undefined
+      // The server needs at least one task; rejecting is the way to create none.
+      if (field === "selectedClientKeys" && !ticked.length) return toast.show("Tick at least one task, or reject the suggestions", "warning")
+      return send("Accepted", (it) => company.attention.accept(it, field ? { [field]: ticked } : undefined))
+    }
+    if (choice.kind === "budget-raise" && d?.kind === "budget") {
+      const text = await dialogs.prompt(choice.label, `New limit in dollars, more than ${money(d.observed)} spent (now ${money(d.limit)})`)
+      if (text === null) return
+      const dollars = Number(text.trim().replace(/^\$/, ""))
+      if (!Number.isFinite(dollars) || dollars <= 0) return toast.show("Type the new limit in dollars, for example 50", "warning")
+      const cents = Math.round(dollars * 100)
+      if (cents <= d.observed) return toast.show(`The new limit must be more than the ${money(d.observed)} spent`, "warning")
+      return send(`Budget raised to ${money(cents)}`, (it) => company.attention.resolveBudget(it, "raise_budget_and_resume", cents))
+    }
+    if (choice.kind === "budget-keep") {
+      const text = await note("keep", choice.label, "Optional note, then enter to send")
+      if (text !== null) void send("Kept paused", (it) => company.attention.resolveBudget(it, "keep_paused", undefined, text.trim() || undefined), "keep")
+      return
+    }
+    if (choice.kind === "join") {
+      // Approving gives access to the company, so both answers are confirmed first.
+      if (await dialogs.confirm(choice.decision === "approve" ? "Let them join the company?" : "Reject the join request?", item()?.title ?? "")) void send(choice.decision === "approve" ? "Join request approved" : "Join request rejected", (it) => company.attention.decideJoin(it, choice.decision))
+      return
     }
     // Rejections and approval decisions are confirmed: the prompt shows what is sent and takes an optional reason.
     if (choice.kind === "reject") {
@@ -163,6 +193,11 @@ export function ItemScreen(props: { id: string; version: string; sidebar: boolea
 
   const submit = () => {
     if (!questions().length) return
+    if (detail()?.kind === "verdicts") {
+      const verdicts = toVerdicts(questions(), selection())
+      if (!verdicts.length) return toast.show("Choose a verdict for at least one item first", "warning")
+      return void send(`${verdicts.length} of ${questions().length} verdicts sent`, (it) => company.attention.verdicts(it, verdicts))
+    }
     const left = missing(questions(), selection())
     if (left.length) return toast.show(`Answer every question first (${left.length} left)`, "warning")
     void send("Answer sent", (it) => company.attention.answer(it, toAnswers(questions(), selection())))
@@ -308,7 +343,8 @@ function Options(props: Pick & { show: Choice[]; multiple?: boolean }) {
                 {choice.kind === "option" || choice.kind === "other" ? box(choice) : "›"}
               </span>{" "}
               {choice.label}
-              <Show when={choice.kind === "other" && props.selection[(choice as { questionId: string }).questionId]?.otherText}>
+              {/* A written answer, or a verdict's reason (a single choice that keeps its text). */}
+              <Show when={(choice.kind === "other" || (choice.kind === "option" && !props.multiple && chosen(choice))) && props.selection[(choice as { questionId: string }).questionId]?.otherText}>
                 <span style={{ fg: theme().muted }}>: {props.selection[(choice as { questionId: string }).questionId]?.otherText}</span>
               </Show>
             </text>
@@ -386,6 +422,68 @@ function Body(props: { item: InboxItem; detail: ItemDetail } & Pick) {
             </Show>
             <Section title="Answer" />
             <Options {...pick()} show={all()} multiple={!!c().checks} />
+            <Show when={!props.choices.length}>
+              <NotYet />
+            </Show>
+          </box>
+        )}
+      </Match>
+      <Match when={d().kind === "verdicts" && d()}>
+        {(v: Accessor<Extract<ItemDetail, { kind: "verdicts" }>>) => (
+          <box flexDirection="column">
+            <Markdown content={v().prompt} links={links} />
+            <Show when={v().detailsMarkdown}>
+              <Section title="Details" />
+              <Markdown content={v().detailsMarkdown!} links={links} />
+            </Show>
+            <Show when={v().done.length}>
+              <Section title="Already decided" />
+              <For each={v().done}>
+                {(x) => (
+                  <text fg={theme().muted}>
+                    {x.label}: {x.verdict}
+                    {x.reason ? ` (${x.reason})` : ""}
+                  </text>
+                )}
+              </For>
+            </Show>
+            <For each={v().items}>
+              {(it) => (
+                <box flexDirection="column">
+                  <Section title="Item" />
+                  <Markdown content={it.prompt} links={links} />
+                  <Options {...pick()} show={all().filter((c) => "questionId" in c && c.questionId === it.id)} />
+                </box>
+              )}
+            </For>
+            <Show when={!props.choices.length}>
+              <NotYet />
+            </Show>
+          </box>
+        )}
+      </Match>
+      <Match when={d().kind === "budget" && d()}>
+        {(b: Accessor<Extract<ItemDetail, { kind: "budget" }>>) => (
+          <box flexDirection="column">
+            <text fg={theme().text}>
+              {money(b().observed)} spent of a {money(b().limit)} limit
+              {b().limit ? ` (${Math.round((b().observed / b().limit) * 100)}%)` : ""}.{" "}
+              {b().hard ? "Work is paused until the budget is raised." : "Work goes on; it stops at the limit."}
+            </text>
+            <Section title="Answer" />
+            <Options {...pick()} show={all()} />
+            <Show when={!props.choices.length}>
+              <NotYet />
+            </Show>
+          </box>
+        )}
+      </Match>
+      <Match when={d().kind === "join" && d()}>
+        {(j: Accessor<Extract<ItemDetail, { kind: "join" }>>) => (
+          <box flexDirection="column">
+            <text fg={theme().text}>{j().summary}.</text>
+            <Section title="Answer" />
+            <Options {...pick()} show={all()} />
             <Show when={!props.choices.length}>
               <NotYet />
             </Show>

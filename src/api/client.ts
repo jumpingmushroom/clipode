@@ -6,7 +6,9 @@ const AUTH = [/^\/api\/auth\/sign-(in\/email|out)$/]
 const ID = "[^/]+"
 const WRITES: Record<string, RegExp[]> = {
   POST: [
-    new RegExp(`^/api/issues/${ID}/interactions/${ID}/(respond|accept|reject)$`),
+    new RegExp(`^/api/issues/${ID}/interactions/${ID}/(respond|accept|reject|verdicts)$`),
+    new RegExp(`^/api/companies/${ID}/budget-incidents/${ID}/resolve$`),
+    new RegExp(`^/api/companies/${ID}/join-requests/${ID}/(approve|reject)$`),
     new RegExp(`^/api/approvals/${ID}/(approve|reject|request-revision|comments)$`),
     new RegExp(`^/api/decisions/${ID}/(decide|dismiss)$`),
     new RegExp(`^/api/issues/${ID}/(retry|recovery-actions/resolve|queued-comments/interrupt|monitor/check-now|scheduled-retry/retry-now|read)$`),

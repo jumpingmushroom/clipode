@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { confirmationDetail, planKey } from "../../src/api/endpoints/attention.ts"
+import { confirmationDetail, planKey, toInboxItem, verdictsDetail } from "../../src/api/endpoints/attention.ts"
 
 const interaction = (payload: Record<string, unknown>) => ({ id: "i", kind: "request_checkbox_confirmation", payload })
 
@@ -32,4 +32,40 @@ test("a confirmation targeting the plan document is a plan approval", () => {
   expect(planKey(target(null))).toBeNull()
   const d = confirmationDetail(target({ type: "issue_document", key: "plan" }), null, "# Plan")
   expect(d.kind === "confirmation" && d.plan).toBe("# Plan")
+})
+
+test("suggested tasks are a checkbox confirmation over the tasks, all ticked, sent as client keys", () => {
+  const d = confirmationDetail(
+    { id: "i", kind: "suggest_tasks", payload: { version: 1, tasks: [{ clientKey: "a", title: "Fix the door" }, { clientKey: "b", title: "Paint", description: "Two coats" }] } },
+    null,
+  )
+  if (d.kind !== "confirmation") throw new Error(d.kind)
+  expect(d.checks?.options.map((o) => o.id)).toEqual(["a", "b"])
+  expect(d.ticked).toEqual(["a", "b"])
+  expect(d.checksField).toBe("selectedClientKeys")
+  expect(d.detailsMarkdown).toBe("**Paint**\n\nTwo coats")
+})
+
+test("item verdicts: one single-choice question per open item, decided ones kept apart", () => {
+  const d = verdictsDetail({
+    id: "i",
+    kind: "request_item_verdicts",
+    payload: { prompt: "Review these", items: [{ id: "x", label: "First", description: "d" }, { id: "y", label: "Second" }], verdicts: ["approve", "reject", "defer"], requireReasonOn: ["reject"] },
+    result: { items: [{ id: "y", verdict: "approve" }] },
+  } as Parameters<typeof verdictsDetail>[0])
+  if (d.kind !== "verdicts") throw new Error(d.kind)
+  expect(d.items.map((q) => q.id)).toEqual(["x"])
+  expect(d.items[0]!.options.map((o) => o.label)).toEqual(["Approve", "Reject, with a reason", "Defer"])
+  expect(d.items[0]!.multiple).toBe(false)
+  expect(d.done).toEqual([{ label: "Second", verdict: "Approve", reason: null }])
+})
+
+test("budget alerts and join requests get their own kinds", () => {
+  const base = { id: "a", dismissalKey: "k", whyNow: "w", severity: "high", createdAt: "", activityAt: "", decideBy: null, expiresAt: null, detail: null, relatedIssue: null }
+  const budget = toInboxItem({ ...base, sourceKind: "budget_alert", subject: { kind: "budget_incident", id: "b", title: "Co budget hard stop", identifier: null, metadata: { amountObserved: 1200, amountLimit: 1000, thresholdType: "hard" } } } as never)
+  expect(budget.kind).toBe("budget")
+  expect(budget.budget).toEqual({ observed: 1200, limit: 1000, hard: true })
+  const join = toInboxItem({ ...base, sourceKind: "join_request", subject: { kind: "join_request", id: "j", title: "x", identifier: null, metadata: { requestType: "agent", adapterType: "claude_local" } } } as never)
+  expect(join.kind).toBe("join")
+  expect(join.summary).toBe("An agent asks to join the company (adapter claude_local)")
 })
