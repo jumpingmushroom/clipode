@@ -219,3 +219,18 @@ test("a reject reason the server refused is offered again, and dropped once it i
   app.mockInput.pressEnter()
   expect(await app.frame()).not.toContain("A long reason")
 })
+
+test("withdraw closes a question unanswered, with an optional reason the agent sees", async () => {
+  app = await startApp({ route: { name: "item", id: QUESTION.id } })
+  let text = await app.frame()
+  expect(text).toContain("Withdraw: close it unanswered")
+  for (let i = 0; i < 20; i++) app.mockInput.pressKey("j")
+  app.mockInput.pressEnter()
+  text = await app.frame()
+  expect(text).toContain("Withdraw the request")
+  await app.mockInput.typeText("Not needed now")
+  app.mockInput.pressEnter()
+  await Bun.sleep(50)
+  expect(writesTo("/withdraw")[0]).toMatchObject({ path: expect.stringContaining(`/interactions/${QUESTION.subject.id}/withdraw`), body: { reason: "Not needed now" } })
+  expect(await app.frame()).toContain("Withdrawn")
+})

@@ -311,3 +311,36 @@ test("f attaches files to the task without a comment; ctrl+v in the prompt adds 
   expect(app.server.writes.map((w) => w.path)).toEqual([expect.stringMatching(new RegExp(`/issues/${THREAD_ID}/attachments$`))])
   expect(text).toMatch(/DEMO-\d+: 1 file attached/)
 })
+
+test("h previews a subtree pause, says what it does, and pauses after confirming", async () => {
+  app = await startApp({
+    route: { name: "thread", id: THREAD_ID },
+    before: (s) =>
+      s.set(`/api/issues/${THREAD_ID}/tree-control/preview`, {
+        totals: { affectedIssues: 3, skippedIssues: 1, activeRuns: 1, queuedRuns: 0, affectedAgents: 2 },
+        warnings: [{ code: "running_runs_present", message: "Some affected issues have running heartbeat runs." }],
+      }),
+  })
+  await app.frame()
+  app.mockInput.pressKey("h")
+  let text = await app.frame()
+  expect(text).toContain("Pause the task and its sub-tasks")
+  app.mockInput.pressEnter()
+  await Bun.sleep(60)
+  text = await app.frame()
+  expect(text).toContain("Pause 3 tasks?")
+  expect(text).toContain("3 tasks (1 left as they are), 2 agents.")
+  expect(app.server.writes.map((w) => w.path)).toEqual([`/api/issues/${THREAD_ID}/tree-control/preview`])
+  app.mockInput.pressEnter()
+  await Bun.sleep(60)
+  expect(app.server.writes[1]).toEqual({ method: "POST", path: `/api/issues/${THREAD_ID}/tree-holds`, body: { mode: "pause" } })
+  expect(await app.frame()).toMatch(/subtree paused/)
+})
+
+test("a task held by a subtree pause says so, and names the task the pause was set on", async () => {
+  app = await startApp({ route: { name: "thread", id: THREAD_ID }, before: (s) => s.set(`/api/issues/${THREAD_ID}/tree-control/state`, { activePauseHold: { rootIssueId: THREAD_ID, reason: "Waiting for the budget" } }) })
+  const text = await app.frame()
+  expect(text).toContain("Paused with its sub-tasks")
+  expect(text).toContain("Waiting for the budget")
+  expect(text).toContain("h resume subtree")
+})

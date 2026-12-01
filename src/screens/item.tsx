@@ -132,6 +132,11 @@ export function ItemScreen(props: { id: string; version: string; sidebar: boolea
       void send("Rejected", (it) => company.attention.reject(it, reason.trim() || undefined), "reject")
       return
     }
+    if (choice.kind === "withdraw") {
+      const reason = await note("withdraw", "Withdraw the request", "Optional reason the agent sees, then enter to withdraw")
+      if (reason !== null) void send("Withdrawn", (it) => company.attention.withdraw(it, reason.trim() || undefined), "withdraw")
+      return
+    }
     if (choice.kind === "connection-decline") {
       const reason = await note("decline", choice.label, "Optional reason, then enter to send")
       if (reason !== null) void send("Connection request declined", (it) => company.attention.declineConnection(it, reason.trim() || undefined), "decline")
@@ -413,6 +418,10 @@ function Body(props: { item: InboxItem; detail: ItemDetail } & Pick) {
               </box>
             )}
           </For>
+          <Show when={all().some((c) => c.kind === "withdraw")}>
+            <Section title="Or" />
+            <Options {...pick()} show={all().filter((c) => c.kind === "withdraw")} />
+          </Show>
           </box>
         )}
       </Match>
@@ -464,6 +473,10 @@ function Body(props: { item: InboxItem; detail: ItemDetail } & Pick) {
                 </box>
               )}
             </For>
+            <Show when={all().some((c) => c.kind === "withdraw")}>
+              <Section title="Or" />
+              <Options {...pick()} show={all().filter((c) => c.kind === "withdraw")} />
+            </Show>
             <Show when={!props.choices.length}>
               <NotYet />
             </Show>

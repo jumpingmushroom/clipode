@@ -35,6 +35,7 @@ import {
   resolveBudget,
   resolveRecovery,
   submitVerdicts,
+  withdrawInteraction,
   retryTask,
   type ApprovalDecision,
   type RecoveryOutcome,
@@ -156,6 +157,9 @@ export function createAttentionStore(session: Session, companyId: string) {
     },
     reject(item: InboxItem, reason?: string) {
       return this.act(item, () => rejectConfirmation(session.client(), item.issueId!, item.subjectId, reason))
+    },
+    withdraw(item: InboxItem, reason?: string) {
+      return this.act(item, () => withdrawInteraction(session.client(), item.issueId!, item.subjectId, reason))
     },
     declineConnection(item: InboxItem, reason?: string) {
       return this.act(item, () => declineConnection(session.client(), item.subjectId, reason))

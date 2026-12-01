@@ -171,7 +171,7 @@ export function TasksScreen(props: { version: string; sidebar: boolean; filter?:
       badge={company.attention.badge()}
       showSidebar={props.sidebar}
       sidebar={<TasksSidebar tasks={shown()} now={now()} />}
-      hints={[["j/k", "move"], ["enter", "open"], ["/", "filter"], ["n", "new"], ["s/p/a", "status, priority, assign"], ["g", "go to"], ["ctrl+p", "commands"], ["?", "help"]]}
+      hints={[["j/k", "move"], ["enter", "open"], ["/", "filter"], ["n", "new"], ["s/p/a", "status, priority, assign"], ["h", "subtree"], ["g", "go to"], ["ctrl+p", "commands"], ["?", "help"]]}
       narrowHints={[["j/k", "move"], ["enter", "open"], ["/", "filter"]]}
       version={props.version}
     >

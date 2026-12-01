@@ -37,6 +37,11 @@ export function decideJoin(client: Client, companyId: string, requestId: string,
   return client.post(`/api/companies/${id(companyId)}/join-requests/${id(requestId)}/${decision}`, {})
 }
 
+/** Closes a question or confirmation unanswered; the agent is woken to carry on without it. */
+export function withdrawInteraction(client: Client, issueId: string, interactionId: string, reason?: string) {
+  return client.post(interaction(issueId, interactionId, "withdraw"), reason ? { reason } : {})
+}
+
 export function rejectConfirmation(client: Client, issueId: string, interactionId: string, reason?: string) {
   return client.post(interaction(issueId, interactionId, "reject"), reason ? { reason } : {})
 }

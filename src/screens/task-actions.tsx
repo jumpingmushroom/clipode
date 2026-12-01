@@ -1,9 +1,9 @@
-// Task commands shared by the task list (on the selected row) and the thread: status, priority, assignee, edit, new.
+// Task commands shared by the task list (on the selected row) and the thread: status, priority, assignee, subtree hold, edit, new.
 import { useCommands, type AppCommand } from "../keymap/commands.tsx"
 import { createDialogs } from "../plugin/dialogs.tsx"
 import { useRoute } from "../route.tsx"
 import { useCompany, useStores } from "../store/context.tsx"
-import type { TaskPatch, TaskSummary } from "../store/issues.ts"
+import type { TaskPatch, TaskSummary, TreeMode, TreePreview } from "../store/issues.ts"
 import { afterDispatch, useDialog } from "../ui/dialog.tsx"
 import { useToast } from "../ui/toast.tsx"
 import { PRIORITY, STATUS_GROUPS } from "./tasks.tsx"
@@ -11,6 +11,27 @@ import { TaskDialog } from "./task-dialog.tsx"
 import { AttachPrompt, type Added } from "./attach-prompt.tsx"
 
 const notAttached = (failed: { path: string; reason: string }[]) => `not attached: ${failed.map((f) => `${f.path.split("/").pop()} (${f.reason})`).join(", ")}`
+
+const TREE: { mode: TreeMode; title: string; verb: string; done: string }[] = [
+  { mode: "pause", title: "Pause the task and its sub-tasks; running work stops", verb: "Pause", done: "paused" },
+  { mode: "resume", title: "Resume a paused subtree", verb: "Resume", done: "resumed" },
+  { mode: "cancel", title: "Cancel the task and its sub-tasks", verb: "Cancel", done: "cancelled" },
+  { mode: "restore", title: "Restore a cancelled subtree", verb: "Restore", done: "restored" },
+]
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`
+
+/** What a subtree control will do, in words, for its confirmation. Exported for tests. */
+export function treeSummary(p: TreePreview): string {
+  const stops = p.runningRuns + p.queuedRuns
+  return [
+    `${plural(p.affected, "task")}${p.skipped ? ` (${p.skipped} left as they are)` : ""}${p.agents ? `, ${plural(p.agents, "agent")}` : ""}.`,
+    stops ? `Stops ${plural(stops, "run")} going now.` : "",
+    ...p.warnings,
+  ]
+    .filter(Boolean)
+    .join(" ")
+}
 
 export function useTaskActions(task: () => TaskSummary | undefined, opts: { description?: () => string | null } = {}) {
   const { session } = useStores()
@@ -56,6 +77,23 @@ export function useTaskActions(task: () => TaskSummary | undefined, opts: { desc
       ])
       if (next === null || next === (t.assigneeAgentId ?? "")) return
       change(next ? `assigned to ${agents.find((a) => a.id === next)?.name}` : "unassigned", { assigneeAgentId: next || null })
+    })
+  // Shows the server's preview before anything changes; pause and cancel stop runs, so both are always confirmed.
+  const tree = () =>
+    later(async () => {
+      const t = task()
+      if (!t) return
+      const mode = await dialogs.select(`Subtree of ${t.identifier ?? "the task"}`, TREE.map((x) => ({ title: x.title, value: x.mode })))
+      const choice = TREE.find((x) => x.mode === mode)
+      if (!choice) return
+      const preview = await company.issues.previewTree(t.id, choice.mode).catch((err: unknown) => void toast.error(err))
+      if (!preview) return
+      if (!preview.affected) return toast.show(preview.warnings[0] ?? `Nothing here to ${choice.verb.toLowerCase()}`, "info")
+      if (!(await dialogs.confirm(`${choice.verb} ${plural(preview.affected, "task")}?`, treeSummary(preview)))) return
+      company.issues.applyTree(t.id, choice.mode).then(
+        () => toast.show(`${t.identifier ?? "Task"}: subtree ${choice.done}`, "success"),
+        (err) => toast.error(err),
+      )
     })
   const edit = () =>
     later(async () => {
@@ -143,6 +181,7 @@ export function useTaskActions(task: () => TaskSummary | undefined, opts: { desc
           { name: "task.status", title: "Change status", category: "Task", keys: "s", run: status },
           { name: "task.priority", title: "Change priority", category: "Task", keys: "p", run: priority },
           { name: "task.assign", title: "Assign", category: "Task", keys: "a", run: assign },
+          { name: "task.tree", title: "Pause, resume, cancel or restore the subtree", category: "Task", keys: "h", run: tree },
           { name: "task.attach", title: "Attach files", category: "Task", keys: "f", run: attachFiles },
           { name: "task.edit", title: "Edit title and description", category: "Task", keys: "e", run: edit },
           { name: "task.new", title: "New task", category: "Task", keys: "n", run: create },

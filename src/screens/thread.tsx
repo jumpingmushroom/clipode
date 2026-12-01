@@ -182,6 +182,7 @@ export function ThreadScreen(props: { id: string; version: string; sidebar: bool
         ...(detail()?.documents.length ? [["d", "documents"] as [string, string]] : []),
         ...(detail()?.parentId || company.issues.children(props.id).length ? [["t", "sub-tasks"] as [string, string]] : []),
         ...(wakeLabel() && session.client().writes ? [["w", wakeLabel()!] as [string, string]] : []),
+        ...(detail()?.paused && session.client().writes ? [["h", "resume subtree"] as [string, string]] : []),
         ["s/p/a", "status, priority, assign"],
         ["e", "edit"],
         ["f", "attach"],
@@ -292,6 +293,24 @@ export function ThreadScreen(props: { id: string; version: string; sidebar: bool
                   <Show when={session.client().writes}>
                     <text fg={theme().text} marginTop={1}>
                       <span style={{ fg: theme().accent, attributes: TextAttributes.BOLD }}>w</span> sends {held().comments.length === 1 ? "it" : "them"} now.
+                    </text>
+                  </Show>
+                </box>
+              )}
+            </Show>
+            <Show when={detail()!.paused}>
+              {(p: () => NonNullable<TaskDetail["paused"]>) => (
+                <box flexDirection="column" marginTop={1} backgroundColor={theme().panel} paddingLeft={1} paddingRight={1}>
+                  <text fg={theme().warning} attributes={TextAttributes.BOLD}>
+                    {p().rootIssueId === props.id ? "Paused with its sub-tasks" : `Paused with ${company.issues.byId(p().rootIssueId)?.identifier ?? "a parent task"}`}
+                  </text>
+                  <Show when={p().reason}>
+                    <text fg={theme().muted}>{p().reason}</text>
+                  </Show>
+                  <Show when={session.client().writes}>
+                    <text fg={theme().text}>
+                      <span style={{ fg: theme().accent, attributes: TextAttributes.BOLD }}>h</span>
+                      {p().rootIssueId === props.id ? " resumes it." : " on that task resumes it."}
                     </text>
                   </Show>
                 </box>

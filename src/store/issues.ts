@@ -2,12 +2,12 @@
 import { basename } from "node:path"
 import { createMemo } from "solid-js"
 import { createStore } from "solid-js/store"
-import { checkMonitorNow, commentAndAssign, createTask, getDocument, getHeldComments, getRevisions, getTask, getTaskCost, getThread, handBackAgent, listMine, listProjects, listTasks, markRead, postComment, retryNow, sendHeldComments, updateTask, uploadAttachment, type NewTask, type TaskPatch } from "../api/endpoints/issues.ts"
+import { applyTree, checkMonitorNow, commentAndAssign, createTask, getDocument, getHeldComments, getRevisions, getTask, getTaskCost, getThread, handBackAgent, listMine, listProjects, listTasks, markRead, postComment, previewTree, retryNow, sendHeldComments, updateTask, uploadAttachment, type NewTask, type TaskPatch } from "../api/endpoints/issues.ts"
 import { ApiError } from "../api/client.ts"
-import type { DocumentRevision, HeldComments, MineTask, ProjectSummary, TaskCost, TaskDetail, TaskDocument, TaskSummary, ThreadEntry } from "../api/model.ts"
+import type { DocumentRevision, HeldComments, MineTask, ProjectSummary, TaskCost, TaskDetail, TaskDocument, TaskSummary, ThreadEntry, TreeMode, TreePreview } from "../api/model.ts"
 import { cached, createResource, type Resource } from "./resource.ts"
 import type { Session } from "./session.ts"
-export type { DocumentSummary, HeldComments, MineTask, Waiting, ProjectSummary, TaskCost, TaskDetail, TaskDocument, TaskSummary, ThreadEntry } from "../api/model.ts"
+export type { DocumentSummary, HeldComments, TreeMode, TreePreview, MineTask, Waiting, ProjectSummary, TaskCost, TaskDetail, TaskDocument, TaskSummary, ThreadEntry } from "../api/model.ts"
 export type { NewTask, TaskPatch } from "../api/endpoints/issues.ts"
 
 export const IN_FLIGHT = ["in_progress", "in_review", "blocked"]
@@ -132,6 +132,16 @@ export function createIssuesStore(session: Session, companyId: string) {
         Promise.reject(err instanceof ApiError ? notSent(err) : err),
       )
       this.refreshThread(issueId)
+    },
+    /** What pausing, resuming, cancelling or restoring a task's subtree would do. */
+    previewTree(issueId: string, mode: TreeMode): Promise<TreePreview> {
+      return previewTree(session.client(), issueId, mode).catch((err) => Promise.reject(notSent(err)))
+    },
+    /** Applies a subtree control; the list and every open thread are read again, since sub-tasks change too. */
+    async applyTree(issueId: string, mode: TreeMode) {
+      await applyTree(session.client(), issueId, mode).catch((err) => Promise.reject(notSent(err)))
+      void list.refresh()
+      for (const id of Object.keys(threads)) this.refreshThread(id)
     },
     /** Sends the task's held comments now; the thread is read again after. */
     async sendHeld(issueId: string, held: HeldComments) {

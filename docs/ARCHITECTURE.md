@@ -54,6 +54,7 @@ Phase 2 makes clipode read and write, and ships as version 1.0. Decided on 2026-
 | Accept a confirmation | `POST …/interactions/{interactionId}/accept` | `selectedOptionIds?` (checkbox confirmation), `selectedClientKeys?` (suggested tasks, at least one) |
 | Give item verdicts | `POST …/interactions/{interactionId}/verdicts` | `verdicts: [{ id, verdict: "approve" \| "reject" \| "defer", reason? }]`; some items at a time is fine, the server keeps earlier verdicts |
 | Settle a budget alert | `POST /api/companies/{companyId}/budget-incidents/{incidentId}/resolve` | `action: "raise_budget_and_resume" \| "keep_paused"`, `amount` (the new limit in cents, above the spend; required to raise), `decisionNote?` |
+| Withdraw a request (1.33) | `POST …/interactions/{interactionId}/withdraw` | `reason?` (up to 4000 characters). Offered on questions, verdict requests and confirmations: the card closes unanswered (`status: cancelled`, `outcome: withdrawn`), a question's waiting run is cancelled, and the agent is woken to carry on. The board may withdraw any card. Verified in the scratch company on 2026-12-01. `dismiss` (sets a card aside without telling the agent) duplicates the inbox's own dismiss and is not used; `cancel` is the same as withdraw for questions only |
 | Approve or reject a join request | `POST /api/companies/{companyId}/join-requests/{requestId}/approve`, `/reject` | `{}`; both are confirmed first |
 | Reject a confirmation | `POST …/interactions/{interactionId}/reject` | `reason?` (up to 4000 characters); required when the payload has `rejectRequiresReason` (secret bindings), and clipode then refuses to send without one |
 | Decline a connection request | `POST /api/connection-intents/{interactionId}/decline` | `reason?` (up to 4000 characters) |
@@ -610,6 +611,18 @@ Reports to and direct reports come from the agents list. Probed on 2026-12-01: e
 - `i` on the Agent screen opens Instructions: one file as Markdown (a non-Markdown file as a code block), read with `GET /api/agents/{id}/instructions-bundle/file?path=…` on every visit, AGENTS.md first. `f` picks another file; `j/k`, space, page keys and `G` scroll; `r` reads it again. Editing stays in the web UI.
 - `o` on Agents switches between the list and the reporting tree ("Agents · org"), built from each agent's `reportsTo` rather than `GET /api/companies/{id}/org`, which says nothing the list does not. An agent whose manager is filtered out or terminated is a root. The choice lasts for the session.
 - Left out: configuration revisions and rollback, the instruction-file history, and the managed-profile and login routes.
+
+Subtree control (1.33), asked for on 2026-12-01. `h` on a task (thread or Tasks list) picks pause, resume, cancel or restore for the task and everything under it, as the web UI's subtree menu does:
+
+| Step | Route at `2026.1117.0` | Notes |
+| --- | --- | --- |
+| Preview | `POST /api/issues/{id}/tree-control/preview`, `{ mode }` | Board only, changes nothing (it logs an activity entry). `totals` (affected and skipped tasks, running and queued runs, agents) and `warnings` (messages) are shown in a confirmation; with nothing affected the first warning is shown instead and nothing is sent |
+| Apply | `POST /api/issues/{id}/tree-holds`, `{ mode }` | Pause and cancel also stop the runs going in the subtree. No reason is sent. Resume releases the active pause holds; restore undoes a subtree cancel, skipping tasks changed since |
+| State | `GET /api/issues/{id}/tree-control/state` | Read with the task; `activePauseHold` (`rootIssueId`, `reason`) holds this task when it or an ancestor is paused. The thread then shows "Paused with its sub-tasks" (or with the ancestor), and the footer shows `h resume subtree` |
+
+Verified in the scratch company on 2026-12-01: pausing CLI-19 held it and CLI-20 under it, and resume released both (with the warning that backlog tasks stay idle). The task list and every open thread are read again afterwards.
+
+Left out after a look at source and the instance on 2026-12-01: `POST /api/issues/{id}/release` (an agent's checkout release, which the web UI never calls; reassigning and changing status already cover it) and the assignee's context usage and compaction (`GET /api/issues/{id}/context-usage` answered `null` for all 125 assigned tasks on the instance, since only runs that report usage events have it).
 
 ## Risks and open questions
 

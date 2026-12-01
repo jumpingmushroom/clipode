@@ -174,7 +174,14 @@ export type TaskDetail = TaskSummary & {
   workProducts: { title: string; type: string; status: string; url: string | null }[]
   /** A scheduled wake-up: the agent's monitor of something outside Paperclip, or a retry after a failed run. */
   waiting: Waiting | null
+  /** A subtree pause holding this task, set on it or on an ancestor (`rootIssueId`). */
+  paused: { rootIssueId: string; reason: string | null } | null
 }
+
+export type TreeMode = "pause" | "resume" | "cancel" | "restore"
+
+/** What a subtree pause, resume, cancel or restore would do, from the server's preview. */
+export type TreePreview = { affected: number; skipped: number; runningRuns: number; queuedRuns: number; agents: number; warnings: string[] }
 
 export type Waiting =
   | { kind: "monitor"; at: string; checksDone: number; maxAttempts: number | null; service: string | null; notes: string | null; until: string | null }

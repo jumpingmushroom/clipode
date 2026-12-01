@@ -2,7 +2,7 @@
 import type { Issue, IssueComment, Project } from "@paperclipai/shared"
 import { basename } from "node:path"
 import type { Client } from "../client.ts"
-import type { DocumentRevision, DocumentSummary, HeldComments, MineTask, Waiting, ProjectSummary, TaskCost, TaskDetail, TaskDocument, TaskSummary, ThreadEntry } from "../model.ts"
+import type { DocumentRevision, DocumentSummary, HeldComments, MineTask, Waiting, ProjectSummary, TaskCost, TaskDetail, TaskDocument, TaskSummary, ThreadEntry, TreeMode, TreePreview } from "../model.ts"
 
 const id = encodeURIComponent
 
@@ -82,7 +82,12 @@ const toDocument = (d: WireDocument): DocumentSummary => ({
 })
 
 export async function getTask(client: Client, issueId: string): Promise<TaskDetail> {
-  const i = await client.get<IssueDetail>(`/api/issues/${id(issueId)}`)
+  const [i, tree] = await Promise.all([
+    client.get<IssueDetail>(`/api/issues/${id(issueId)}`),
+    // The pause state is a nicety: without it the task still shows.
+    client.get<{ activePauseHold: { rootIssueId: string; reason?: string | null } | null }>(`/api/issues/${id(issueId)}/tree-control/state`).catch(() => null),
+  ])
+  const hold = tree?.activePauseHold
   const parent = i.ancestors?.[0]
   return {
     ...toTask(i),
@@ -95,7 +100,25 @@ export async function getTask(client: Client, issueId: string): Promise<TaskDeta
     documents: (i.documentSummaries ?? []).map(toDocument),
     workProducts: (i.workProducts ?? []).map((w) => ({ title: w.title, type: w.type, status: w.status, url: w.url })),
     waiting: waitingOf(i),
+    paused: hold ? { rootIssueId: hold.rootIssueId, reason: hold.reason ?? null } : null,
   }
+}
+
+type WirePreview = {
+  totals: { affectedIssues: number; skippedIssues: number; activeRuns: number; queuedRuns: number; affectedAgents: number }
+  warnings: { code: string; message: string }[]
+}
+
+/** What a subtree control would do to a task and everything under it. A board-only POST that changes nothing. */
+export async function previewTree(client: Client, issueId: string, mode: TreeMode): Promise<TreePreview> {
+  const p = await client.post<WirePreview>(`/api/issues/${id(issueId)}/tree-control/preview`, { mode })
+  const t = p.totals
+  return { affected: t.affectedIssues, skipped: t.skippedIssues, runningRuns: t.activeRuns, queuedRuns: t.queuedRuns, agents: t.affectedAgents, warnings: p.warnings.map((w) => w.message) }
+}
+
+/** Pauses, resumes, cancels or restores a task's subtree. Pause and cancel also stop the runs going in it. */
+export function applyTree(client: Client, issueId: string, mode: TreeMode) {
+  return client.post(`/api/issues/${id(issueId)}/tree-holds`, { mode })
 }
 
 function waitingOf(i: IssueDetail): Waiting | null {

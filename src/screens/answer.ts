@@ -15,13 +15,22 @@ export type Choice =
   | { kind: "budget-raise" | "budget-keep"; label: string }
   | { kind: "join"; decision: "approve" | "reject"; label: string }
   | { kind: "connection-decline"; label: string }
+  | { kind: "withdraw"; label: string }
 
 /** An option's label with what choosing it does, so effects are never a surprise. */
 const optionLabel = (o: DecisionOption) =>
   `${o.label}${o.description ? `: ${o.description}` : ""} (${o.effects.length ? o.effects.join(", ") : "no effects"})`
 
-/** Every choice in display order, so one cursor can move through all of them. */
+/** Closes a question, verdict request or confirmation without an answer; the agent carries on. */
+const WITHDRAW: Choice = { kind: "withdraw", label: "Withdraw: close it unanswered, and the agent carries on" }
+
+/** Every choice in display order; requests an agent made can also be withdrawn. */
 export function choicesFor(detail: ItemDetail): Choice[] {
+  const choices = baseChoices(detail)
+  return ["question", "verdicts", "confirmation"].includes(detail.kind) ? [...choices, WITHDRAW] : choices
+}
+
+function baseChoices(detail: ItemDetail): Choice[] {
   if (detail.kind === "question") {
     return detail.questions.flatMap((q): Choice[] => [
       ...q.options.map((o): Choice => ({ kind: "option", questionId: q.id, optionId: o.id, label: o.label })),

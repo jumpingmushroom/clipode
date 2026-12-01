@@ -6,10 +6,10 @@ const single: Question = { id: "colour", prompt: "Which colour?", options: [{ id
 const multi: Question = { id: "days", prompt: "Which days?", options: [{ id: "mon", label: "Mon" }, { id: "tue", label: "Tue" }], multiple: true, allowOther: false, required: false }
 
 test("choices cover every option, the written answer, and the decision verbs", () => {
-  expect(choicesFor({ kind: "question", questions: [single, multi], context: null }).map((c) => c.label)).toEqual(["Red", "Blue", "Something else, with a written reply", "Mon", "Tue"])
-  expect(choicesFor({ kind: "confirmation", prompt: "", detailsMarkdown: null, acceptLabel: "Confirm Blue", rejectLabel: "Choose again" }).map((c) => c.kind)).toEqual(["accept", "reject"])
+  expect(choicesFor({ kind: "question", questions: [single, multi], context: null }).map((c) => c.label)).toEqual(["Red", "Blue", "Something else, with a written reply", "Mon", "Tue", "Withdraw: close it unanswered, and the agent carries on"])
+  expect(choicesFor({ kind: "confirmation", prompt: "", detailsMarkdown: null, acceptLabel: "Confirm Blue", rejectLabel: "Choose again" }).map((c) => c.kind)).toEqual(["accept", "reject", "withdraw"])
   const checks = { ...multi, id: "checks" }
-  expect(choicesFor({ kind: "confirmation", prompt: "", detailsMarkdown: null, acceptLabel: "Save", rejectLabel: "Skip", checks }).map((c) => c.label)).toEqual(["Mon", "Tue", "Save", "Skip"])
+  expect(choicesFor({ kind: "confirmation", prompt: "", detailsMarkdown: null, acceptLabel: "Save", rejectLabel: "Skip", checks }).map((c) => c.label)).toEqual(["Mon", "Tue", "Save", "Skip", "Withdraw: close it unanswered, and the agent carries on"])
   expect(choicesFor({ kind: "budget", observed: 1, limit: 2, hard: true }).map((c) => c.kind)).toEqual(["budget-raise", "budget-keep"])
   expect(choicesFor({ kind: "join", summary: "" }).map((c) => c.kind === "join" && c.decision)).toEqual(["approve", "reject"])
   expect(choicesFor({ kind: "connection", summary: "", service: "GitHub" }).map((c) => c.kind)).toEqual(["connection-decline"])

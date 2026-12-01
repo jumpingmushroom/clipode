@@ -1,12 +1,13 @@
 // HTTP access to one Paperclip instance: base URL, cookie jar, Origin header, write guard, typed errors.
 
 // GET goes anywhere. Sign-in and sign-out are always allowed; the writes below only when the client allows writes.
-// Phase 3 adds creating and updating tasks, agent and run controls, the inbox's other decisions (declining a connection request among them), and running, pausing and resuming routines; phase 4 adds marking a task read. Each pattern is a whole path; an id segment is anything but "/", and paths with "." or ".." segments never match.
+// Phase 3 adds creating and updating tasks, agent and run controls, the inbox's other decisions (declining a connection request and withdrawing a request among them), pausing, resuming, cancelling and restoring a task's subtree, and running, pausing and resuming routines; phase 4 adds marking a task read. Each pattern is a whole path; an id segment is anything but "/", and paths with "." or ".." segments never match.
 const AUTH = [/^\/api\/auth\/sign-(in\/email|out)$/]
 const ID = "[^/]+"
 const WRITES: Record<string, RegExp[]> = {
   POST: [
-    new RegExp(`^/api/issues/${ID}/interactions/${ID}/(respond|accept|reject|verdicts)$`),
+    new RegExp(`^/api/issues/${ID}/interactions/${ID}/(respond|accept|reject|verdicts|withdraw)$`),
+    new RegExp(`^/api/issues/${ID}/(tree-control/preview|tree-holds)$`),
     new RegExp(`^/api/companies/${ID}/budget-incidents/${ID}/resolve$`),
     new RegExp(`^/api/companies/${ID}/join-requests/${ID}/(approve|reject)$`),
     new RegExp(`^/api/approvals/${ID}/(approve|reject|request-revision|comments)$`),
